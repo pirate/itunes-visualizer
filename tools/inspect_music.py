@@ -109,6 +109,7 @@ def main():
     parser.add_argument('--address', action='append', default=[], help='Image-relative offset to inspect (repeatable)')
     parser.add_argument('--class-regex', default='TForce|Deltafield|Wave[Ff]orm|ParticleFunctor|ColorMap|CLUT|Visualizer|Renderer|Metal')
     parser.add_argument('--disassemble', action='store_true', help='Extract original functions containing --address offsets')
+    parser.add_argument('--image', type=Path, help='Write mapped segments with decoded rebases for an ARM64 interpreter')
     args = parser.parse_args()
     image = MachO(args.binary, args.arch)
     args.output.mkdir(parents=True, exist_ok=True)
@@ -126,6 +127,26 @@ def main():
             target = int(target.split()[0], 16)
             reverse[target].append(source)
         fixups[source] = target
+
+    if args.image:
+        # A flat interpreter needs the same segment layout and rebased pointers
+        # that dyld supplies. Instruction bytes remain untouched. Imported symbols
+        # are left null until the host provides their actual ABI implementation.
+        end = max(va + length for name, va, length, _, _ in image.segments if name != '__PAGEZERO')
+        mapped = bytearray(end - image.base)
+        for name, va, _, offset, size in image.segments:
+            if name != '__PAGEZERO' and size:
+                mapped[va-image.base:va-image.base+size] = image.data[offset:offset+size]
+        imports = ['address\tsymbol']
+        for address, target in fixups.items():
+            if isinstance(target, int):
+                struct.pack_into('<Q', mapped, address-image.base, target)
+            else:
+                struct.pack_into('<Q', mapped, address-image.base, 0)
+                imports.append(f'{address:#x}\t{target}')
+        args.image.parent.mkdir(parents=True, exist_ok=True)
+        args.image.write_bytes(mapped)
+        args.image.with_suffix('.imports.tsv').write_text('\n'.join(imports) + '\n')
 
     classes = {}
     for address, target in fixups.items():
@@ -192,6 +213,35 @@ def main():
 
     starts = sorted(int(match[1], 16) for match in re.finditer(r'^\s+(0x[0-9A-Fa-f]+)\s', products['function_starts'], re.MULTILINE))
     objc = {int(match[1], 16): match[2] for match in re.finditer(r'^\s+(0x[0-9A-Fa-f]+)\s+([-+]\[.+\])$', products['objc'], re.MULTILINE)}
+    # Local Objective-C classes must execute their own IMPs. Export their native
+    # allocation sizes and method addresses so the host only supplies OS classes.
+    objc_classes = ['address\tclass\tinstance_size\tsuperclass']
+    for _, section, address, size in image.sections:
+        if section != '__objc_classlist':
+            continue
+        for entry in range(address, address + size, 8):
+            cls = fixups.get(entry)
+            if not isinstance(cls, int):
+                continue
+            ro = fixups.get(cls + 32)
+            if not isinstance(ro, int):
+                continue
+            ro &= ~7
+            name_address = fixups.get(ro + 24)
+            if not isinstance(name_address, int):
+                continue
+            name = image.string(name_address)
+            instance_size = image.uint32(ro + 8)
+            superclass = fixups.get(cls + 8, 0)
+            superclass = hex(superclass) if isinstance(superclass, int) else superclass
+            objc_classes.append(f'{cls:#x}\t{name}\t{instance_size}\t{superclass}')
+    (args.output / 'objc-classes.tsv').write_text('\n'.join(objc_classes) + '\n')
+    objc_methods = ['class\tkind\tselector\taddress']
+    for address, method in objc.items():
+        match = re.fullmatch(r'([-+])\[([^ ]+) (.+)\]', method)
+        if match:
+            objc_methods.append(f'{match[2]}\t{match[1]}\t{match[3]}\t{address:#x}')
+    (args.output / 'objc-methods.tsv').write_text('\n'.join(objc_methods) + '\n')
     requested = {image.base + int(value, 0) for value in args.address}
     sampled = set()
     if args.sample:

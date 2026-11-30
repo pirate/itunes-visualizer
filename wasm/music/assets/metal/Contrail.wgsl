@@ -1,0 +1,33 @@
+@group(0) @binding(0) 
+var<storage, read_write> buf_0_: array<u32>;
+@group(0) @binding(1) 
+var<storage> buf_1_: array<u32>;
+@group(0) @binding(63) 
+var<storage> grid_size: vec4<u32>;
+
+@compute @workgroup_size(64, 1, 1) 
+fn Contrail(@builtin(global_invocation_id) global_id: vec3<u32>) {
+    let _e2 = grid_size;
+    let _e9 = grid_size;
+    let _e15 = grid_size;
+    if any(((global_id + vec3<u32>(_e9.w, 0u, 0u)) >= _e15.xyz)) {
+        return;
+    }
+    let _e21 = buf_1_[0];
+    let _e25 = buf_1_[1];
+    let _e29 = buf_1_[2];
+    let _e33 = buf_1_[3];
+    let _e35 = vec4<f32>(bitcast<f32>(_e21), bitcast<f32>(_e25), bitcast<f32>(_e29), bitcast<f32>(_e33));
+    let _e39 = vec2<f32>(_e35.x, _e35.y);
+    let _e40 = f32((global_id + vec3<u32>(_e2.w, 0u, 0u)).x);
+    let _e61 = buf_1_[4];
+    let _e65 = buf_1_[5];
+    let _e69 = buf_1_[6];
+    let _e73 = buf_1_[7];
+    let _e75 = vec4<f32>(bitcast<f32>(_e61), bitcast<f32>(_e65), bitcast<f32>(_e69), bitcast<f32>(_e73));
+    let _e82 = (((((vec2<f32>(vec2<f32>(floor((_e40 - (trunc((_e40 / _e35.x)) * _e35.x))), vec2<f32>().y).x, floor((_e40 / _e35.x))) / _e39) + vec2<f32>(-1f, -1f)) + vec2<f32>(_e75.y, _e75.x)) * _e39) + _e39);
+    let _e84 = ((global_id + vec3<u32>(_e2.w, 0u, 0u)).x << 1u);
+    buf_0_[_e84] = bitcast<u32>(_e82.x);
+    buf_0_[(_e84 + 1u)] = bitcast<u32>(_e82.y);
+    return;
+}

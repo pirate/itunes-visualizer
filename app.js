@@ -1,18 +1,21 @@
-import createGForce from './wasm/gforce.js';
+import { createVisualizer } from './music/load.js';
 
 const $ = selector => document.querySelector(selector);
 const canvas = $('#canvas');
-const context = canvas.getContext('2d', { alpha: false });
+const overlay = $('#overlay');
+const overlayContext = overlay.getContext('2d');
 const screen = $('#screen');
 const audio = new Audio();
 audio.crossOrigin = 'anonymous';
 audio.preload = 'none';
-let engine, audioContext, analyser, mediaSource, microphoneSource, microphoneStream;
-let objectURL, frame, info = {}, frameCount = 0, fpsStart = performance.now();
-let showFPS = false, showConfig = false, saveMode = false, toastTimer, sourceGeneration = 0;
-let audioBins = new Float32Array(256);
-let saved = {};
-try { saved = JSON.parse(localStorage.getItem('gforce-presets') || '{}'); } catch {}
+let engine, audioContext, audioSetup, capture, output, mediaSource;
+let microphoneSource, microphoneStream, microphoneStart = 0;
+let objectURL, latestAudio, sourceGeneration = 0, toastTimer;
+let desiredSize, running = true;
+const backingScale = window.devicePixelRatio || 1;
+// Keep standard timing entries available to browser profiling tools without
+// adding a second FPS display or retaining an unbounded performance timeline.
+const frameTimings = window.visualizerFrames = [];
 
 function toast(message) {
   $('#toast').textContent = message;
@@ -21,93 +24,20 @@ function toast(message) {
   toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 3000);
 }
 
-function readInfo() {
-  info = JSON.parse(engine.UTF8ToString(engine._gf_info()));
-  $('#wave-name').textContent = info.waveShape.replaceAll('_', ' ');
-  $('#flow-name').textContent = info.deltaField.replaceAll('_', ' ');
-  $('#color-name').textContent = info.colorMap.replaceAll('_', ' ');
-  $('#mode').textContent = info.frozen ? 'Resume changes' : 'Freeze config';
-  $('#configuration').textContent = `WaveShape  ${info.waveShape}\nFlowField  ${info.deltaField}\nColorMap   ${info.colorMap}`.replaceAll('_', ' ');
-}
-
-function persist() {
-  if (!engine) return;
-  engine._gf_flush_prefs();
-  try {
-    // Preserve the engine's own preference format so saved presets retain its
-    // original component names across browser sessions.
-    localStorage.setItem('gforce-preferences', engine.FS.readFile('/home/web_user/.G-Force', { encoding: 'utf8' }));
-    localStorage.setItem('gforce-presets', JSON.stringify(saved));
-  } catch { toast('Browser storage is unavailable.'); }
-}
-
-function updatePresets() {
-  for (const button of $('#presets').children) {
-    const slot = button.dataset.slot;
-    button.classList.toggle('saved', Boolean(saved[slot]));
-    button.title = saved[slot] ? `Preset ${slot}: ${saved[slot].waveShape} / ${saved[slot].deltaField} / ${saved[slot].colorMap}` : `Preset ${slot}`;
-  }
-}
-
-function preset(slot, save = false) {
-  if (!engine) return;
-  if (save) {
-    engine._gf_preset(slot, 1);
-    readInfo();
-    saved[slot] = { waveShape: info.waveShape, deltaField: info.deltaField, colorMap: info.colorMap };
-    persist(); updatePresets();
-    toast(`Preset ${slot} saved`);
-  } else if (engine._gf_preset(slot, 0)) {
-    readInfo(); toast(`Preset ${slot}`);
-  } else toast(`Save preset ${slot} with Shift + ${slot}`);
-}
-
-for (let slot = 0; slot < 10; slot++) {
-  const button = document.createElement('button');
-  button.textContent = slot;
-  button.dataset.slot = slot;
-  button.addEventListener('click', event => {
-    preset(slot, saveMode || event.shiftKey);
-    saveMode = false;
-    $('#save-preset').setAttribute('aria-pressed', 'false');
-  });
-  $('#presets').append(button);
-}
-updatePresets();
-
-const originalKeys = { 'wave-prev': ',', 'wave-next': '.', 'flow-prev': 'Z', 'flow-next': 'X', 'color-prev': 'Q', 'color-next': 'W' };
-function command(name) {
-  if (!engine) return;
-  // iTunes used different host shortcuts from the earlier G-Force plug-in.
-  // Translate host keys to the original command handlers, keeping all effect
-  // selection, transitions, and saved configurations inside the C++ engine.
-  if (originalKeys[name]) engine._gf_key(originalKeys[name].charCodeAt(0));
-  else if (name === 'mode') engine._gf_key((info.frozen ? 'G' : 'F').charCodeAt(0));
-  else if (name === 'random') {
-    for (const [kind, count] of [[0, info.waveShapes], [1, info.deltaFields], [2, info.colorMaps]]) {
-      engine._gf_select(kind, Math.floor(Math.random() * count));
-    }
-  } else if (name === 'fps') {
-    showFPS = !showFPS;
-    $('#fps').hidden = !showFPS;
-    $('#fps-button').setAttribute('aria-pressed', String(showFPS));
-  } else if (name === 'config') {
-    showConfig = !showConfig;
-    $('#configuration').hidden = !showConfig;
-  } else if (name === 'particles') engine._gf_key(80);
-  readInfo();
-}
-document.querySelectorAll('[data-command]').forEach(button => button.addEventListener('click', () => command(button.dataset.command)));
-$('#mode').onclick = () => command('mode');
-$('#random').onclick = () => command('random');
-$('#fps-button').onclick = () => command('fps');
-$('#save-preset').onclick = () => {
-  saveMode = !saveMode;
-  $('#save-preset').setAttribute('aria-pressed', String(saveMode));
-  if (saveMode) toast('Choose a preset number to save');
+const originalKeys = {
+  'wave-prev': 'Q', 'wave-next': 'W', 'flow-prev': 'A', 'flow-next': 'S',
+  'color-prev': 'Z', 'color-next': 'X', mode: 'M', random: 'R',
+  fps: 'F', config: 'C', help: '/',
 };
-function help() { if ($('#help').open) $('#help').close(); else $('#help').showModal(); }
-$('#help-button').onclick = help;
+async function sendKey(key) {
+  if (!engine || !running) return;
+  try { await engine.key(key); }
+  catch (error) { console.error(error); failVisualizer(); }
+}
+document.querySelectorAll('[data-command]').forEach(button => {
+  button.disabled = true;
+  button.addEventListener('click', () => sendKey(originalKeys[button.dataset.command]));
+});
 $('#fullscreen').onclick = async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -116,57 +46,72 @@ $('#fullscreen').onclick = async () => {
 };
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) return;
-  if ($('#help').open && !['h', '?', 'Escape'].includes(event.key)) return;
-  const digit = /^Digit([0-9])$/.exec(event.code);
-  if (digit) { event.preventDefault(); preset(Number(digit[1]), event.shiftKey); return; }
-  const commands = { q:'wave-prev', w:'wave-next', a:'flow-prev', s:'flow-next', z:'color-prev', x:'color-next', m:'mode', r:'random', f:'fps', c:'config', p:'particles' };
-  const key = event.key.toLowerCase();
-  if (commands[key]) { event.preventDefault(); command(commands[key]); }
-  else if (key === 'h' || key === '?') { event.preventDefault(); help(); }
+  // Music's host supplies text to the original handler. Slash remains slash
+  // with Shift held, matching the physical help key used by the native host.
+  const key = event.code === 'Slash' ? '/' : event.key;
+  if (key.length !== 1 || !/^[a-z/]$/i.test(key)) return;
+  event.preventDefault();
+  sendKey(key);
 });
 
 async function setupAudio() {
   audioContext ??= new AudioContext();
-  await audioContext.resume();
-  if (!analyser) {
-    analyser = audioContext.createAnalyser();
-    analyser.fftSize = 512;
-    analyser.smoothingTimeConstant = 0.55;
-  }
+  // Resume inside the initiating user gesture, before awaiting module loading.
+  const resumed = audioContext.resume();
+  audioSetup ??= (async () => {
+    await audioContext.audioWorklet.addModule(new URL('./audio-worklet.js', import.meta.url));
+    capture = new AudioWorkletNode(audioContext, 'stereo-pcm', {
+      numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
+      channelCount: 2, channelCountMode: 'explicit',
+    });
+    output = audioContext.createGain();
+    capture.connect(output).connect(audioContext.destination);
+    capture.port.onmessage = ({ data }) => {
+      // Keep the newest complete block when original rendering takes longer
+      // than an audio quantum. A backlog would make the picture lag the music.
+      if (data.generation === sourceGeneration) latestAudio = data.samples;
+    };
+  })().catch(error => { audioSetup = undefined; throw error; });
+  await Promise.all([resumed, audioSetup]);
 }
 
 function stopAudio() {
   sourceGeneration++;
-  audio.pause(); audio.removeAttribute('src'); audio.load();
+  latestAudio = undefined;
   mediaSource?.disconnect();
   microphoneSource?.disconnect(); microphoneSource = undefined;
   microphoneStream?.getTracks().forEach(track => track.stop()); microphoneStream = undefined;
+  capture?.port.postMessage({ generation: sourceGeneration });
+  if (output) output.gain.value = 0;
+  audio.pause(); audio.removeAttribute('src'); audio.load();
   if (objectURL) URL.revokeObjectURL(objectURL);
   objectURL = undefined;
   $('#stop').hidden = true;
   $('#radio').textContent = 'Play radio';
   $('#microphone').setAttribute('aria-pressed', 'false');
-  $('#track').textContent = 'G-Force 1.1.6';
+  $('#track').textContent = 'iTunes Classic Visualizer';
 }
 
 async function playAudio(url, label) {
   stopAudio();
   const generation = sourceGeneration;
+  if (url.startsWith('blob:')) objectURL = url;
   try {
     await setupAudio();
     if (generation !== sourceGeneration) return;
+    capture.port.postMessage({ generation });
     mediaSource ??= audioContext.createMediaElementSource(audio);
-    mediaSource.connect(analyser);
-    analyser.disconnect(); analyser.connect(audioContext.destination);
+    output.gain.value = 1;
+    mediaSource.connect(capture);
     audio.src = url;
-    if (url.startsWith('blob:')) objectURL = url;
     await audio.play();
     if (generation !== sourceGeneration) return;
     $('#track').textContent = label;
     $('#stop').hidden = false;
     $('#radio').textContent = url.startsWith('https:') ? 'Radio playing' : 'Play radio';
   } catch (error) {
-    if (generation === sourceGeneration) { stopAudio(); toast(`Audio could not play: ${error.message}`); }
+    console.error(error);
+    if (generation === sourceGeneration) { stopAudio(); toast('Audio could not play.'); }
   }
 }
 $('#radio').onclick = () => playAudio('https://stream.radioparadise.com/mp3-128', 'Radio Paradise');
@@ -177,70 +122,96 @@ $('#file').onchange = event => {
 };
 $('#stop').onclick = stopAudio;
 $('#microphone').onclick = async () => {
+  if (microphoneStream) { stopAudio(); return; }
   stopAudio();
   const generation = sourceGeneration;
   try {
     await setupAudio();
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
+    if (generation !== sourceGeneration) return;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      channelCount: 2, echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+    } });
     if (generation !== sourceGeneration) { stream.getTracks().forEach(track => track.stop()); return; }
     microphoneStream = stream;
-    // Microphone audio reaches the analyser only, preventing speaker feedback.
-    analyser.disconnect();
+    microphoneStart = audioContext.currentTime;
+    capture.port.postMessage({ generation });
+    // A connected, muted output keeps the worklet processing while preventing
+    // captured microphone sound from feeding back through the speakers.
+    output.gain.value = 0;
     microphoneSource = audioContext.createMediaStreamSource(stream);
-    microphoneSource.connect(analyser);
+    microphoneSource.connect(capture);
     stream.getAudioTracks()[0].addEventListener('ended', () => { if (generation === sourceGeneration) stopAudio(); });
     $('#microphone').setAttribute('aria-pressed', 'true');
     $('#track').textContent = 'Microphone';
     $('#stop').hidden = false;
-  } catch (error) { if (generation === sourceGeneration) toast(`Microphone: ${error.message}`); }
+  } catch (error) {
+    console.error(error);
+    if (generation === sourceGeneration) { stopAudio(); toast('Microphone could not start.'); }
+  }
 };
 audio.addEventListener('ended', stopAudio);
 audio.addEventListener('error', () => { if (audio.getAttribute('src')) { stopAudio(); toast('Audio could not load.'); } });
 
-function resize() {
-  if (!engine) return;
-  const width = Math.max(320, Math.min(960, Math.round(screen.clientWidth / 4) * 4));
-  const height = Math.min(4096, Math.max(180, Math.round(width * screen.clientHeight / screen.clientWidth)));
-  if (canvas.width === width && canvas.height === height && frame) return;
-  canvas.width = width; canvas.height = height;
-  engine._gf_resize(width, height);
-  frame = context.createImageData(width, height);
+function measure() {
+  const width = Math.max(1, screen.clientWidth);
+  const height = Math.max(1, screen.clientHeight);
+  desiredSize = { width, height };
 }
-
-let lastFrame = 0;
-function render(time) {
-  requestAnimationFrame(render);
-  if (!engine || document.hidden || time - lastFrame < 1000 / 60 - 1) return;
-  lastFrame = time;
-  // WASM memory may grow during effect loading, so refresh typed views each
-  // frame instead of retaining buffers that Emscripten can detach.
-  const pcm = engine.HEAPF32.subarray(engine._gf_pcm() / 4, engine._gf_pcm() / 4 + 512);
-  const fft = engine.HEAPF32.subarray(engine._gf_fft() / 4, engine._gf_fft() / 4 + 256);
-  if (analyser && (!audio.paused || microphoneStream)) {
-    analyser.getFloatTimeDomainData(pcm);
-    analyser.getFloatFrequencyData(audioBins);
-    for (let i = 0; i < fft.length; i++) fft[i] = Math.pow(10, audioBins[i] / 20);
-  } else { pcm.fill(0); fft.fill(0); }
-  const pointer = engine._gf_render();
-  frame.data.set(engine.HEAPU8.subarray(pointer, pointer + frame.data.length));
-  context.putImageData(frame, 0, 0);
-  frameCount++;
-  if (time - fpsStart > 500) {
-    $('#fps').textContent = `${(frameCount * 1000 / (time - fpsStart)).toFixed(1)} fps · ${canvas.width} × ${canvas.height}`;
-    frameCount = 0; fpsStart = time; readInfo();
-  }
+function sizeCanvases({ width, height }) {
+  // AppKit separates logical view coordinates from drawable pixels. Preserve
+  // that distinction so native 14-point text remains 14 CSS pixels at any size.
+  canvas.width = overlay.width = Math.round(width * backingScale);
+  canvas.height = overlay.height = Math.round(height * backingScale);
 }
-
-try {
-  engine = await createGForce({ locateFile: path => new URL(`./wasm/${path}`, import.meta.url).href });
+function failVisualizer() {
+  running = false;
+  $('#loading').textContent = 'Visualizer could not continue.';
+  $('#loading').hidden = false;
+  document.querySelectorAll('[data-command]').forEach(button => { button.disabled = true; });
+}
+async function render() {
+  if (!running) return;
   try {
-    const preferences = localStorage.getItem('gforce-preferences');
-    if (preferences) engine.FS.writeFile('/home/web_user/.G-Force', preferences);
-  } catch {}
-  engine._gf_init(canvas.width, canvas.height, crypto.getRandomValues(new Uint32Array(1))[0]);
-  resize(); readInfo();
-  new ResizeObserver(resize).observe(screen);
+    if (!document.hidden) {
+      const started = performance.now();
+      const { width, height } = desiredSize;
+      if (canvas.width !== Math.round(width * backingScale) || canvas.height !== Math.round(height * backingScale)) {
+        sizeCanvases(desiredSize);
+        await engine.resize(width, height);
+      }
+      const samples = latestAudio;
+      latestAudio = undefined;
+      if (samples) {
+        const seconds = microphoneStream ? audioContext.currentTime - microphoneStart : audio.currentTime;
+        await engine.audio(samples, { milliseconds: Math.max(0, Math.min(0xffffffff, Math.floor(seconds * 1000))) });
+      }
+      // Await one complete original frame before requesting another. Original
+      // PCM conversion and Accelerate FFT run inside engine.audio; the browser
+      // supplies no spectrum, waveform formulas, or effect-selection logic.
+      if (await engine.tick()) {
+        engine.objc.layoutLayers(engine.host.layer);
+        await engine.overlays(engine.host.layer);
+        engine.objc.drawLayers(overlayContext, engine.host.layer, width, height, backingScale);
+        const timing = performance.measure('iTunes Classic Visualizer', { start: started, end: performance.now() });
+        frameTimings.push(timing);
+        if (frameTimings.length > 300) frameTimings.shift();
+        performance.clearMeasures('iTunes Classic Visualizer');
+      }
+    }
+    requestAnimationFrame(render);
+  } catch (error) { console.error(error); failVisualizer(); }
+}
+
+measure();
+sizeCanvases(desiredSize);
+new ResizeObserver(measure).observe(screen);
+try {
+  engine = await createVisualizer(canvas, { ...desiredSize, scale: backingScale });
   $('#loading').hidden = true;
+  document.querySelectorAll('[data-command]').forEach(button => { button.disabled = false; });
   requestAnimationFrame(render);
-} catch (error) { $('#loading').textContent = `G-Force could not load: ${error.message}`; }
-window.addEventListener('pagehide', persist);
+} catch (error) {
+  console.error(error);
+  $('#loading').textContent = 'Visualizer could not start.';
+}
+window.addEventListener('pagehide', () => { stopAudio(); audioContext?.suspend(); });

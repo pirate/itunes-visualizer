@@ -1,10 +1,10 @@
 # iTunes Classic Visualizer
 
-iTunes Classic Visualizer is the original music visualizer Apple shipped with iTunes in January 2001. It generates animated shapes, trails, and colors that respond to the music. Keyboard controls select the shape, motion, and palette independently and save combinations to number keys. It is still available in Music.app under **Window → Visualizer Settings → Classic Visualizer**.
+iTunes Classic Visualizer is the original music visualizer Apple shipped with iTunes in January 2001. It generates animated shapes, trails, and colors that respond to the music. Keyboard controls select the shape, motion, and palette independently. It is still available in Music.app under **Window → Visualizer Settings → Classic Visualizer**.
 
 Apple licensed a special build of **G-Force**, a visualizer written by Andy O’Meara. G-Force used mathematical expressions to define effects, and its early releases included source code and text configs that users could modify. iTunes 8 introduced a different default visualizer in 2008 and retained the original as Classic Visualizer.
 
-This repository runs **G-Force 1.1.6** in the browser, compiled from its preserved C++ source to WebAssembly. Web Audio supplies the sound and Canvas displays the frames. It also contains tools for extracting and inspecting the later Classic implementation embedded in Music.app, including its Metal shaders.
+This repository runs **Classic Visualizer extracted from Music.app 1.7.2** in the browser. Its ARM64e code executes through a WebAssembly interpreter, and its Metal shaders run through WebGPU. Web Audio supplies stereo sound from radio, an audio file, or a microphone. The repository also includes the extraction tools and an earlier G-Force source build.
 
 ![Blue trails and an Apple logo in the native Classic Visualizer](assets/classic-idle.png)
 
@@ -44,7 +44,11 @@ Changing the FlowField changes how a shape’s trails move. Changing the ColorMa
 
 ## Source code
 
-The browser runs **G-Force 1.1.6**, compiled from the C++ source preserved in the Unix/Libvisual ports. Web Audio supplies the sound and Canvas displays the frames. Its README credits O’Meara with the original and Boris Gjenero with the Unix/X11 port. The source links below point to the revision used by the browser build. [Unix-port README][source-readme]
+The browser runs the `TForceVisualizer` implementation extracted from Music.app. The ARM64 interpreter comes from [kido-wasm](https://github.com/kido-sh/kido-wasm), with support added for the instructions used by Classic. Browser implementations of Foundation, CoreGraphics, CoreText, Core Animation, and Metal supply the services that the original code calls. Metal AIR is translated to WGSL for WebGPU. The original code creates the help, configuration, and frame-rate overlays using Music’s strings and fonts.
+
+Three frequently called WaveShape evaluators—Critters, BigAndBanded, and RandomCorridor—also have direct implementations in `wasm/music/waveform.js`. They follow the installed Music code’s float operations and use its original system math routines. The original engine still chooses and transitions between effects.
+
+The **G-Force 1.1.6** C++ source preserved in the Unix/Libvisual ports documents the earlier engine from which Classic developed. Its README credits O’Meara with the original and Boris Gjenero with the Unix/X11 port. The walkthrough below follows that older source. [Unix-port README][source-readme]
 
 The early source calls its image transformations **DeltaFields**. SoundSpectrum’s later documentation calls the corresponding component a **FlowField**.
 
@@ -62,33 +66,26 @@ The early source calls its image transformations **DeltaFields**. SoundSpectrum�
 
 ## Keyboard controls
 
-The browser controls follow the original iTunes key layout:
+The browser sends these keys to Music’s Classic Visualizer:
 
 | Keys | Action |
 | --- | --- |
 | `Q` / `W` | Previous / next form |
 | `A` / `S` | Previous / next effect |
 | `Z` / `X` | Previous / next color |
-| `M` | Freeze / resume configuration changes |
+| `M` | Cycle configuration mode |
 | `R` | Random configuration |
 | `C` | Current configuration |
-| `Shift` + `0`–`9` | Save configuration |
-| `0`–`9` | Recall configuration |
 | `F` | Frame-rate display |
-| `P` | Toggle particles |
-| `H` / `?` | Help |
+| `H` / `/` | Help |
 
-Use `M` to hold a configuration, choose its components, then save with `Shift` and a number. Holding the selection leaves the animation running. [Controls and presets][classic-controls]
+In iTunes 4.0.1, `Shift` + `0`–`9` saved ten configurations and the number keys recalled them. The 2003 guide describes using these slots to keep combinations of forms, effects, and colors. [Historical controls and presets][classic-controls]
 
-The engine implements help and saved configurations in `ShowHelp()`, `StoreConfigState()`, and `RestoreConfigState()`. [Configuration code][configuration]
-
-![Keyboard shortcuts in the browser](assets/keyboard-shortcuts.jpg)
-
-![Saved preset and frame-rate display](assets/presets-fps.jpg)
+The earlier G-Force source implements help and saved configurations in `ShowHelp()`, `StoreConfigState()`, and `RestoreConfigState()`. [Configuration code][configuration]
 
 ## Inside Music.app
 
-On the inspected installation, Music.app 1.7.2 exposes **Window → Visualizer Settings → Classic Visualizer**. **Window → Visualizer** opens it. Apple documents `?` as the command-list key. [Music user guide][music-guide]
+Music.app 1.7.2 exposes **Window → Visualizer Settings → Classic Visualizer**. **Window → Visualizer** opens it. Apple’s Music guide describes opening the visualizer and its command list. [Music user guide][music-guide]
 
 Classic is compiled into Music.app's main executable as `TForceVisualizer`. The render path runs from `-[VisualizerMetalClientView drawInMTKView:]` through `TForceVisualizer` to `MetalRenderer`. The view creates a Metal command queue and loads the app's default shader library. The separate `VisualizerService` hosts visualizer plug-ins.
 
@@ -98,20 +95,22 @@ The 25 extracted Classic FlowField kernels run under native wgpu. Compared with 
 
 ## Build
 
-Install Emscripten and load its environment, then run:
+Install Node.js, Python 3, and Rust with the WebAssembly target, then run:
 
 ```sh
-./tools/build_wasm.sh
-python3 -m http.server 8000
+rustup target add wasm32-unknown-unknown
+npm run build
+npm test
+npm start
 ```
 
-Open `http://localhost:8000`. The build fetches the pinned G-Force source, applies `wasm/browser.patch`, and packages its configs with the WebAssembly module. To select an Emscripten installation directly:
+Open `http://localhost:8000`. The build compiles the ARM64 interpreter and packages the extracted Music code, shaders, resources, and fonts into `public/`. On macOS, rebuild the extraction from the installed Music.app with:
 
 ```sh
-EMXX=/path/to/emsdk/upstream/emscripten/em++ ./tools/build_wasm.sh
+npm run build:extract
 ```
 
-Use **Play radio**, **Open audio**, or **Microphone** to supply sound. **Full screen** fills the display. Save a combination with `Shift` and a number, and use the same number to return to it.
+Use **Play radio**, **Open audio**, or **Microphone** to supply sound. **Full screen** fills the display. The controls below the visualizer select its WaveShape, FlowField, and ColorMap; **Config** and **FPS** show the original overlays.
 
 [history]: https://www.soundspectrum.com/about.html
 [itunes-launch]: https://www.apple.com/newsroom/2001/01/09Apple-Introduces-iTunes-Worlds-Best-and-Easiest-To-Use-Jukebox-Software/

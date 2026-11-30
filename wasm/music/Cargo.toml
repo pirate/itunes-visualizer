@@ -1,0 +1,17 @@
+[package]
+name = "itunes-visualizer-arm64"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+kido-arm64-core = { git = "https://github.com/kido-sh/kido-wasm.git", rev = "db147cc768ab357c43c57ce5d79e325de311b516" }
+
+[profile.release]
+lto = true
+opt-level = 3
+
+[workspace]

@@ -1,0 +1,4 @@
+Menlo-Regular	/System/Library/Fonts/Menlo.ttc	f2d400484a6aace67980730ec0a9ef24ce9e535a2604f118e6fdc2510021b85f	3157 glyphs
+SFNS-Bold	/System/Library/Fonts/SFNS.ttf	44890958f3e0b997028121ed7c7a789f3f5cce227c7a93ce8f86ec0db26da571	2954 glyphs
+Helvetica	/System/Library/Fonts/Helvetica.ttc	658718d77497145281cb0ec45ff2fe7c6e18062b2a38f837d0d792d9be3a9ba3	2252 glyphs
+SFNS-Bold axes: {'wdth': 100.0, 'opsz': 17, 'GRAD': 400.0, 'wght': 700}

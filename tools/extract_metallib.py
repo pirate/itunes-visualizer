@@ -100,6 +100,7 @@ def main():
             result = subprocess.run([
                 args.air2, 'compile', str(args.source), '--function', name,
                 '--target', 'wgsl', '--workgroup', '64,1,1',
+                *(['--grid-size-binding', '63'] if entry['stage'] == 'compute' else []),
                 '-o', str(wgsl_path),
             ], capture_output=True, text=True)
             if result.returncode:

@@ -13,6 +13,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      RUST_TOOLCHAIN: 1.94.0
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -21,10 +23,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --check app.js
-      - run: npm test
-      - name: Package browser files
-        run: python3 tools/build_site.py
+      - name: Install portable ARM64 compiler
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+      - name: Build original Music player
+        run: npm run build
+      - name: Check browser modules
+        run: |
+          node --check app.js
+          node --check audio-worklet.js
+          node --check public/music/load.js
+      - name: Exercise original Music code
+        run: npm test
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
