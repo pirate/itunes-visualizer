@@ -8,6 +8,7 @@ those instructions to WGSL without substituting hand-written visual effects.
 
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import re
 import shutil
@@ -66,6 +67,11 @@ def main():
     if not modules:
         parser.error('No valid LLVM bitcode wrappers found')
     args.output.mkdir(parents=True, exist_ok=True)
+    manifest_path = args.output / 'manifest.json'
+    # Only publish a manifest for artifacts processed in this invocation. A
+    # stale manifest could otherwise mix shaders from different Music builds.
+    manifest_path.unlink(missing_ok=True)
+    manifest = {'source': str(args.source), 'sha256': hashlib.sha256(data).hexdigest(), 'functions': []}
     print(f'Source: {args.source}')
     print(f'SHA-256: {hashlib.sha256(data).hexdigest()}')
     failures = []
@@ -80,6 +86,10 @@ def main():
         llvm_text = llvm_path.read_text()
         match = re.search(r'^source_filename = "([A-Za-z0-9_]+)"$', llvm_text, re.MULTILINE)
         name = match[1] if match else f'{index:03}'
+        stage = re.search(r'^!air\.(kernel|vertex|fragment) =', llvm_text, re.MULTILINE)
+        entry = {'name': name, 'stage': {'kernel': 'compute'}.get(stage[1], stage[1]) if stage else None,
+                 'bitcode': path.name, 'llvm': llvm_path.name, 'sha256': hashlib.sha256(bitcode).hexdigest()}
+        manifest['functions'].append(entry)
         names.add(name)
         print(f'{index:03}  0x{offset:08x}  {len(bitcode):6} bytes  {name}')
         if args.air2 and (not args.function or name in args.function):
@@ -94,9 +104,12 @@ def main():
             ], capture_output=True, text=True)
             if result.returncode:
                 failures.append(name)
+                entry['error'] = result.stderr.strip()
                 print(f'  WGSL compilation failed: {result.stderr.strip()}')
             else:
+                entry['wgsl'] = wgsl_path.name
                 print('  WGSL compiled from original AIR')
+    manifest_path.write_text(json.dumps(manifest, indent=2) + '\n')
     missing = set(args.function or []) - names
     if missing:
         parser.error(f'Functions absent from metallib: {", ".join(sorted(missing))}')

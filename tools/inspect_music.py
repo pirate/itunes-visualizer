@@ -73,6 +73,28 @@ class MachO:
     def uint32(self, address):
         return struct.unpack_from('<I', self.data, self.offset(address))[0]
 
+    def objc_selectors(self, fixups):
+        """Resolve selector references in the linker's ARM64 Objective-C stubs."""
+        selectors = {}
+        for segment, section, address, size in self.sections:
+            if (segment, section) != ('__TEXT', '__objc_stubs'):
+                continue
+            for stub in range(address, address + size, 32):
+                page_instruction, load_instruction = self.uint32(stub), self.uint32(stub + 4)
+                # These stubs load x1 (the Objective-C selector argument) with
+                # ADRP/LDR before tail-calling objc_msgSend. Decode only that
+                # verified instruction form; unfamiliar stubs remain unnamed.
+                if page_instruction & 0x9f00001f != 0x90000001 or load_instruction & 0xffc003ff != 0xf9400021:
+                    continue
+                immediate = ((page_instruction >> 5) & 0x7ffff) << 2 | ((page_instruction >> 29) & 3)
+                if immediate & (1 << 20):
+                    immediate -= 1 << 21
+                reference = (stub & ~0xfff) + (immediate << 12) + ((load_instruction >> 10) & 0xfff) * 8
+                target = fixups.get(reference)
+                if isinstance(target, int):
+                    selectors[stub] = self.string(target)
+        return selectors
+
 
 def command_output(args):
     return subprocess.run(args, check=True, capture_output=True, text=True).stdout
@@ -185,13 +207,23 @@ def main():
         if address in requested:
             selected_starts.add(start)
     (args.output / 'sample-functions.tsv').write_text('\n'.join(rows) + '\n')
+    selectors = image.objc_selectors(fixups)
+    (args.output / 'objc-stubs.tsv').write_text('address\tselector\n' + ''.join(f'{address:#x}\t{name}\n' for address, name in sorted(selectors.items())))
     if args.disassemble and selected_starts:
         commands = ['lldb', '--batch', '-o', f'target create "{args.binary}" --arch {args.arch}']
         for start in sorted(selected_starts):
             index = bisect_right(starts, start)
             end = starts[index] if index < len(starts) else image.code[1]
             commands.extend(['-o', f'disassemble --start-address {start:#x} --end-address {end:#x}'])
-        (args.output / 'functions.asm').write_text(command_output(commands))
+        disassembly = command_output(commands)
+        (args.output / 'functions.asm').write_text(disassembly)
+        annotated = []
+        for line in disassembly.splitlines():
+            match = re.search(r'\b(?:bl|b)\s+(0x[0-9a-f]+)', line)
+            if match and int(match[1], 16) in selectors:
+                line += ' ; objc_msgSend ' + selectors[int(match[1], 16)]
+            annotated.append(line)
+        (args.output / 'functions-annotated.asm').write_text('\n'.join(annotated) + '\n')
     print(f'Source: {args.binary}\nSHA-256: {image.sha256}\nArchitecture: {args.arch}\nPreferred base: {image.base:#x}')
     print(f'{len(selected)} classes, {len(vtable_lines)-1} virtual method entries, {len(rows)-1} sampled/requested addresses')
     print(f'Output: {args.output}')
