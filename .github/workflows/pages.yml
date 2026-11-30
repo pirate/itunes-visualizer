@@ -24,11 +24,7 @@ jobs:
       - run: node --check app.js
       - run: npm test
       - name: Package browser files
-        run: |
-          mkdir -p public/wasm
-          cp index.html app.js style.css NOTICE public/
-          cp wasm/gforce.js wasm/gforce.wasm wasm/gforce.data wasm/AUTHORS.G-Force wasm/COPYING* public/wasm/
-          cp -R assets public/
+        run: python3 tools/build_site.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

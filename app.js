@@ -23,11 +23,11 @@ function toast(message) {
 
 function readInfo() {
   info = JSON.parse(engine.UTF8ToString(engine._gf_info()));
-  $('#wave-name').textContent = info.waveShape;
-  $('#flow-name').textContent = info.deltaField;
-  $('#color-name').textContent = info.colorMap;
+  $('#wave-name').textContent = info.waveShape.replaceAll('_', ' ');
+  $('#flow-name').textContent = info.deltaField.replaceAll('_', ' ');
+  $('#color-name').textContent = info.colorMap.replaceAll('_', ' ');
   $('#mode').textContent = info.frozen ? 'Resume changes' : 'Freeze config';
-  $('#configuration').textContent = `WaveShape  ${info.waveShape}\nFlowField  ${info.deltaField}\nColorMap   ${info.colorMap}`;
+  $('#configuration').textContent = `WaveShape  ${info.waveShape}\nFlowField  ${info.deltaField}\nColorMap   ${info.colorMap}`.replaceAll('_', ' ');
 }
 
 function persist() {
