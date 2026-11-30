@@ -1,0 +1,66 @@
+G-Force 1.1.6
+
+Original G-Force by Andy O'Meara.
+Unix/X11 port by Boris Gjenero.
+Source preserved and maintained by the Libvisual project.
+Browser port: https://github.com/pirate/itunes-visualizer
+
+Upstream source:
+https://github.com/Libvisual/libvisual/tree/2aaaf043d940b77d8d78063fb5345fe025608090/libvisual-plugins/plugins/actor/gforce
+
+The WebAssembly build uses this G-Force source, its effect configs, the
+Minimal Font Library, and the browser integration in wasm/. The source
+patches are retained in wasm/browser.patch. Individual effect credits
+remain in the corresponding config files.
+
+The following notice is preserved from the upstream G-Force COPYING file:
+
+I am Boris Gjenero <bgjenero@sympatico.ca>.  I am not the author of
+G-Force; I only ported it to Unix.  The source that I started with did
+not come with a COPYING file, and although I have contacted the author
+I haven't gotten a response yet.
+
+I only wrote the source in the _Unix-X directory and its
+subdirectories.  The _Unix-X/libxpce and _Unix-X/libmfl are being
+released under the LGPL.  See _Unix-X/libxpce/COPYING for more
+information.  Note that I consider libmfl and libxpce to be separate
+libraries.  They're only being distributed along with this package for
+convenience.
+
+As for the rest of the entire G-Force source, well I can't speak for
+the author; here's what he says in G-Force.doc:
+
+  This plugin is open source.  Don't steal the source code (feel free
+  to use it, just give credit to where you got it from).
+
+Regarding using the program itself, here's what the author says:
+
+  Use of G-Force is intended only for non-profit and hobbyist use and
+  explicit permission to use it otherwise is required Andy O'Meara
+  <aco5@cornell.edu>
+
+
+The following notice is preserved from unix/libmfl/mfl.c:
+
+/* mfl.c - General parts of Minimal Font Library
+ *
+ * Copyright (C) 2000 Boris Gjenero
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License, version 2.1, as published by the Free Software Foundation
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ *
+ * You may contact Boris Gjenero at bgjenero@sympatico.ca
+ */
+
+GNU Lesser General Public License, version 2.1:
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html

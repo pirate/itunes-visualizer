@@ -1,0 +1,60 @@
+diff --git a/crates/air2-naga/src/air2naga.rs b/crates/air2-naga/src/air2naga.rs
+index 26db324..d260e80 100644
+--- a/crates/air2-naga/src/air2naga.rs
++++ b/crates/air2-naga/src/air2naga.rs
+@@ -6022,20 +6022,55 @@ impl<'a> LowerCtx<'a> {
+             s
+         } else if let Some(s) = name.strip_prefix("air.") {
+             s
+         } else if let Some(s) = name.strip_prefix("llvm.") {
+             s
+         } else {
+             return Ok(None);
+         };
+         let base = stem.split('.').next().unwrap_or("");
+ 
++        // Metal sincos returns sine and stores cosine through its second argument.
++        // Keeping the store in the intrinsic lowering preserves the original AIR
++        // instruction stream, including scalar/vector and local/buffer pointers.
++        if base == "sincos" && name.starts_with("air.") {
++            if args.len() != 2 {
++                return Err(AirError::Lower(format!(
++                    "intrinsic '{name}' expected 2 arguments, got {}",
++                    args.len()
++                )));
++            }
++            let angle = self.eval_value(args[0], out)?;
++            let destination = self.eval_ptr(args[1], out)?;
++            let cosine = self.emit_expr(
++                out,
++                naga::Expression::Math {
++                    fun: naga::MathFunction::Cos,
++                    arg: angle,
++                    arg1: None,
++                    arg2: None,
++                    arg3: None,
++                },
++            );
++            self.emit_mem_store(destination, ret_ty, cosine, out, 0)?;
++            return Ok(Some(self.emit_expr(
++                out,
++                naga::Expression::Math {
++                    fun: naga::MathFunction::Sin,
++                    arg: angle,
++                    arg1: None,
++                    arg2: None,
++                    arg3: None,
++                },
++            )));
++        }
++
+         // Special-case signed integer math intrinsics (`abs.s`, `sign.s`, `smin`/`smax`, `clamp.s`).
+         let is_signed_unary =
+             (base == "abs" && (stem.starts_with("abs.s.") || name.starts_with("llvm.abs.")))
+                 || stem.starts_with("sign.s.");
+         let is_signed_binary =
+             base == "smin" || base == "smax" || stem.starts_with("min.s.") || stem.starts_with("max.s.");
+         let is_signed_clamp = stem.starts_with("clamp.s.");
+         if is_signed_unary || is_signed_binary || is_signed_clamp {
+             let needed = if is_signed_clamp {
+                 3

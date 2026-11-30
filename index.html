@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111114">
+  <title>iTunes Classic Visualizer</title>
+  <meta name="description" content="The original G-Force music visualizer, running in your browser. An homage to iTunes Classic Visualizer and Andy O’Meara’s code.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <a class="title" href="./">iTunes Classic Visualizer</a>
+    <nav><a href="#history">History</a><a href="https://github.com/pirate/itunes-visualizer">Source</a></nav>
+  </header>
+  <main>
+    <section id="player" aria-label="Visualizer">
+      <div id="screen" tabindex="0" aria-label="G-Force visualizer. Press H for keyboard shortcuts.">
+        <canvas id="canvas" width="800" height="480"></canvas>
+        <div id="loading">Loading G-Force…</div>
+        <div id="fps" hidden></div>
+        <div id="configuration" hidden></div>
+        <div id="toast" role="status" hidden></div>
+        <button id="fullscreen" title="Full screen">Full screen</button>
+      </div>
+      <div class="transport">
+        <div class="audio-controls">
+          <button id="radio" class="primary">Play radio</button>
+          <label class="button" for="file">Open audio<input id="file" type="file" accept="audio/*" hidden></label>
+          <button id="microphone">Microphone</button>
+          <button id="stop" hidden>Stop</button>
+        </div>
+        <span id="track">G-Force 1.1.6</span>
+        <button id="help-button" title="Keyboard shortcuts (H)">Keyboard shortcuts</button>
+      </div>
+      <div class="settings">
+        <div class="component"><label>WaveShape</label><div><button data-command="wave-prev" aria-label="Previous WaveShape">−</button><span id="wave-name">…</span><button data-command="wave-next" aria-label="Next WaveShape">+</button></div><small><kbd>Q</kbd> / <kbd>W</kbd></small></div>
+        <div class="component"><label>FlowField</label><div><button data-command="flow-prev" aria-label="Previous FlowField">−</button><span id="flow-name">…</span><button data-command="flow-next" aria-label="Next FlowField">+</button></div><small><kbd>A</kbd> / <kbd>S</kbd></small></div>
+        <div class="component"><label>ColorMap</label><div><button data-command="color-prev" aria-label="Previous ColorMap">−</button><span id="color-name">…</span><button data-command="color-next" aria-label="Next ColorMap">+</button></div><small><kbd>Z</kbd> / <kbd>X</kbd></small></div>
+        <div class="mode"><button id="mode">Freeze config</button><button id="random">Random</button><button id="fps-button" aria-pressed="false">FPS</button></div>
+      </div>
+      <div class="presets"><span>Presets</span><div id="presets"></div><button id="save-preset" aria-pressed="false">Save preset</button><span class="shortcut"><kbd>Shift</kbd> + <kbd>0–9</kbd> to save</span></div>
+    </section>
+    <article id="history">
+      <p class="eyebrow">Andy O’Meara · G-Force · 2000</p>
+      <h1>Before the iPod,<br>there was the visualizer.</h1>
+      <p class="intro">iTunes had a built-in music visualizer: press Command-T while a song played, and the music library gave way to animated patterns that responded to the sound. The original version shipped in 2001 and is still available in Music.app as Classic Visualizer.</p>
+      <p>G-Force became the original iTunes Visualizer in January 2001. Andy O’Meara wrote it in C++, building on WhiteCap and an interest in making music visible. Apple licensed a special version; the name <em>Classic Visualizer</em> arrived when iTunes 8 introduced a new default in 2008.</p>
+      <p>This page runs the original G-Force 1.1.6 C++ engine compiled to WebAssembly. Web Audio supplies the music, and Canvas displays the frames. Its WaveShapes, FlowFields, ColorMaps, expression interpreter, particles, and transitions run from the original source.</p>
+      <p><a href="https://github.com/pirate/itunes-visualizer#readme">Read the history and the code walkthrough</a> · <a href="https://www.soundspectrum.com/about.html">SoundSpectrum</a> · <a href="https://somafm.com/groovesalad/">Radio by SomaFM</a></p>
+      <div id="gallery" class="gallery"></div>
+    </article>
+  </main>
+  <footer>G-Force by Andy O’Meara. Unix port by Boris Gjenero. Preserved by Libvisual. <a href="https://github.com/pirate/itunes-visualizer">Browser port source</a>.</footer>
+  <dialog id="help">
+    <form method="dialog"><button class="close" aria-label="Close keyboard shortcuts">×</button></form>
+    <h2>Keyboard shortcuts</h2>
+    <dl>
+      <dt><kbd>Q</kbd> / <kbd>W</kbd></dt><dd>Previous / next WaveShape</dd>
+      <dt><kbd>A</kbd> / <kbd>S</kbd></dt><dd>Previous / next FlowField</dd>
+      <dt><kbd>Z</kbd> / <kbd>X</kbd></dt><dd>Previous / next ColorMap</dd>
+      <dt><kbd>M</kbd></dt><dd>Freeze / resume configuration changes</dd>
+      <dt><kbd>R</kbd></dt><dd>Random configuration</dd>
+      <dt><kbd>C</kbd></dt><dd>Show current configuration</dd>
+      <dt><kbd>F</kbd></dt><dd>Show frame rate</dd>
+      <dt><kbd>Shift</kbd> + <kbd>0–9</kbd></dt><dd>Save a preset</dd>
+      <dt><kbd>0–9</kbd></dt><dd>Recall a preset</dd>
+      <dt><kbd>P</kbd></dt><dd>Toggle particles</dd>
+      <dt><kbd>H</kbd> / <kbd>?</kbd></dt><dd>Keyboard shortcuts</dd>
+    </dl>
+  </dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

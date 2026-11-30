@@ -1,0 +1,10 @@
+{
+  "name": "itunes-visualizer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tools/test_wasm.mjs",
+    "start": "python3 -m http.server 8000",
+    "build": "bash tools/build_wasm.sh"
+  }
+}

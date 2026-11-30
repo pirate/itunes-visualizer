@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Inspect installed Music C++ RTTI, authenticated vtables, and sampled functions.
+
+This reads Apple's binary without modifying or attaching to the running app.
+The system dyld_info tool decodes chained fixups because on-disk arm64e pointers
+contain authentication and relocation metadata, not ordinary virtual addresses.
+Original disassembly and machine-readable tables are written under local/.
+"""
+import argparse
+from bisect import bisect_right
+from collections import defaultdict
+import hashlib
+from pathlib import Path
+import re
+import struct
+import subprocess
+
+DEFAULT_BINARY = Path('/System/Applications/Music.app/Contents/MacOS/Music')
+
+
+class MachO:
+    def __init__(self, path, architecture):
+        raw = path.read_bytes()
+        self.sha256 = hashlib.sha256(raw).hexdigest()
+        if raw[:4] == b'\xca\xfe\xba\xbe':
+            count = struct.unpack_from('>I', raw, 4)[0]
+            wanted = 2 if architecture == 'arm64e' else 12
+            matches = []
+            for index in range(count):
+                cpu, subtype, offset, size, _ = struct.unpack_from('>5I', raw, 8 + index * 20)
+                if cpu == 0x100000c and subtype & 0xffffff == wanted:
+                    matches.append((offset, size))
+            if len(matches) != 1:
+                raise ValueError(f'Expected one {architecture} slice, found {len(matches)}')
+            offset, size = matches[0]
+            raw = raw[offset:offset + size]
+        if raw[:4] != b'\xcf\xfa\xed\xfe':
+            raise ValueError('Expected a little-endian 64-bit Mach-O')
+        self.data = raw
+        self.segments, self.sections = [], []
+        commands = struct.unpack_from('<I', raw, 16)[0]
+        position = 32
+        for _ in range(commands):
+            command, size = struct.unpack_from('<II', raw, position)
+            if size < 8 or position + size > len(raw):
+                raise ValueError('Invalid Mach-O load command bounds')
+            if command == 0x19:
+                name, va, length, offset, file_size = struct.unpack_from('<16s4Q', raw, position + 8)
+                name = name.rstrip(b'\0').decode()
+                self.segments.append((name, va, length, offset, file_size))
+                nsects = struct.unpack_from('<I', raw, position + 64)[0]
+                for index in range(nsects):
+                    field = position + 72 + index * 80
+                    section, segment, address, section_size = struct.unpack_from('<16s16sQQ', raw, field)
+                    self.sections.append((segment.rstrip(b'\0').decode(), section.rstrip(b'\0').decode(), address, section_size))
+            position += size
+        self.base = next(va for name, va, *_ in self.segments if name == '__TEXT')
+        self.code = next((va, va + size) for seg, sect, va, size in self.sections if (seg, sect) == ('__TEXT', '__text'))
+
+    def offset(self, address):
+        for _, va, _, offset, size in self.segments:
+            if va <= address < va + size:
+                return offset + address - va
+        raise ValueError(f'Address {address:#x} is not file-backed')
+
+    def string(self, address):
+        offset = self.offset(address)
+        end = self.data.find(b'\0', offset, offset + 4096)
+        if end < 0:
+            raise ValueError('Unterminated string')
+        return self.data[offset:end].decode('utf-8')
+
+    def uint32(self, address):
+        return struct.unpack_from('<I', self.data, self.offset(address))[0]
+
+
+def command_output(args):
+    return subprocess.run(args, check=True, capture_output=True, text=True).stdout
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('binary', nargs='?', type=Path, default=DEFAULT_BINARY)
+    parser.add_argument('--arch', choices=['arm64e', 'arm64e.x1'], default='arm64e')
+    parser.add_argument('--output', type=Path, default=Path('local/music'))
+    parser.add_argument('--sample', type=Path)
+    parser.add_argument('--address', action='append', default=[], help='Image-relative offset to inspect (repeatable)')
+    parser.add_argument('--class-regex', default='TForce|Deltafield|Wave[Ff]orm|ParticleFunctor|ColorMap|CLUT|Visualizer|Renderer|Metal')
+    parser.add_argument('--disassemble', action='store_true', help='Extract original functions containing --address offsets')
+    args = parser.parse_args()
+    image = MachO(args.binary, args.arch)
+    args.output.mkdir(parents=True, exist_ok=True)
+    products = {}
+    for mode in ('fixups', 'function_starts', 'objc'):
+        products[mode] = command_output(['xcrun', 'dyld_info', '-arch', args.arch, '-' + mode, str(args.binary)])
+        (args.output / (mode.replace('_', '-') + '.txt')).write_text(products[mode])
+    fixups, reverse = {}, defaultdict(list)
+    for line in products['fixups'].splitlines():
+        match = re.search(r'(0x[0-9A-Fa-f]+)\s+((?:auth-)?(?:rebase|bind))\s+(.+)', line)
+        if not match:
+            continue
+        source, kind, target = int(match[1], 16), match[2], match[3]
+        if kind.endswith('rebase'):
+            target = int(target.split()[0], 16)
+            reverse[target].append(source)
+        fixups[source] = target
+
+    classes = {}
+    for address, target in fixups.items():
+        if not isinstance(target, str) or 'class_type_info' not in target:
+            continue
+        name_address = fixups.get(address + 8)
+        if not isinstance(name_address, int):
+            continue
+        # libc++abi marks non-unique RTTI names with the high pointer bit. This
+        # flag belongs to type_info, so remove it only for the name lookup.
+        mangled = image.string(name_address & 0x7fffffffffffffff)
+        match = re.fullmatch(r'(\d+)([A-Za-z_][A-Za-z_0-9]*)', mangled)
+        if not match or len(match[2]) != int(match[1]):
+            continue
+        bases = []
+        if '__si_class_type_info' in target:
+            bases = [fixups.get(address + 16)]
+        elif '__vmi_class_type_info' in target:
+            count = image.uint32(address + 20)
+            if count > 1024:
+                raise ValueError('Unexpected C++ base count')
+            bases = [fixups.get(address + 24 + index * 16) for index in range(count)]
+        classes[address] = {'name': match[2], 'bases': bases, 'vtables': []}
+
+    methods = defaultdict(list)
+    for address, info in classes.items():
+        for reference in reverse[address]:
+            pointer = reference + 8
+            slots = []
+            # A typeinfo reference is a vtable header only when followed by code
+            # pointers. Base-class RTTI references point to data, so are excluded.
+            while True:
+                target = fixups.get(pointer + 8 * len(slots))
+                if isinstance(target, int) and image.code[0] <= target < image.code[1]:
+                    slots.append(target)
+                elif isinstance(target, str) and '__cxa_pure_virtual' in target:
+                    slots.append(target)
+                else:
+                    break
+            if slots:
+                info['vtables'].append((pointer, slots))
+                for slot, target in enumerate(slots):
+                    if isinstance(target, int):
+                        methods[target].append(f"{info['name']} vtable {pointer:#x} slot {slot}")
+
+    selected = {address for address, info in classes.items() if re.search(args.class_regex, info['name'])}
+    # Include descendants such as EchoFunctor whose names omit their role.
+    while True:
+        extended = selected | {address for address, info in classes.items() if any(base in selected for base in info['bases'])}
+        if extended == selected:
+            break
+        selected = extended
+    class_lines = ['class\ttypeinfo\tbases']
+    vtable_lines = ['class\tvtable\tslot\tfunction']
+    for address in sorted(selected, key=lambda value: classes[value]['name']):
+        info = classes[address]
+        bases = [classes.get(base, {}).get('name', hex(base) if isinstance(base, int) else str(base)) for base in info['bases']]
+        class_lines.append(f"{info['name']}\t{address:#x}\t{'; '.join(bases)}")
+        for pointer, slots in info['vtables']:
+            for slot, target in enumerate(slots):
+                vtable_lines.append(f"{info['name']}\t{pointer:#x}\t{slot}\t{hex(target) if isinstance(target, int) else target}")
+    (args.output / 'classes.tsv').write_text('\n'.join(class_lines) + '\n')
+    (args.output / 'vtables.tsv').write_text('\n'.join(vtable_lines) + '\n')
+
+    starts = sorted(int(match[1], 16) for match in re.finditer(r'^\s+(0x[0-9A-Fa-f]+)\s', products['function_starts'], re.MULTILINE))
+    objc = {int(match[1], 16): match[2] for match in re.finditer(r'^\s+(0x[0-9A-Fa-f]+)\s+([-+]\[.+\])$', products['objc'], re.MULTILINE)}
+    requested = {image.base + int(value, 0) for value in args.address}
+    sampled = set()
+    if args.sample:
+        sampled = {image.base + int(match[1], 16) for match in re.finditer(r'\(in Music\)\s+load address 0x[0-9a-f]+ \+ (0x[0-9a-f]+)', args.sample.read_text())}
+    rows = ['address\tfunction_start\toffset\tobjc_method\tcpp_vtable_slots']
+    selected_starts = set()
+    for address in sorted(requested | sampled):
+        index = bisect_right(starts, address) - 1
+        if index < 0:
+            continue
+        start = starts[index]
+        rows.append(f"{address:#x}\t{start:#x}\t{address-start:#x}\t{objc.get(start, '')}\t{'; '.join(methods[start])}")
+        if address in requested:
+            selected_starts.add(start)
+    (args.output / 'sample-functions.tsv').write_text('\n'.join(rows) + '\n')
+    if args.disassemble and selected_starts:
+        commands = ['lldb', '--batch', '-o', f'target create "{args.binary}" --arch {args.arch}']
+        for start in sorted(selected_starts):
+            index = bisect_right(starts, start)
+            end = starts[index] if index < len(starts) else image.code[1]
+            commands.extend(['-o', f'disassemble --start-address {start:#x} --end-address {end:#x}'])
+        (args.output / 'functions.asm').write_text(command_output(commands))
+    print(f'Source: {args.binary}\nSHA-256: {image.sha256}\nArchitecture: {args.arch}\nPreferred base: {image.base:#x}')
+    print(f'{len(selected)} classes, {len(vtable_lines)-1} virtual method entries, {len(rows)-1} sampled/requested addresses')
+    print(f'Output: {args.output}')
+
+
+if __name__ == '__main__':
+    main()

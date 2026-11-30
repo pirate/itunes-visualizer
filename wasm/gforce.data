@@ -1,0 +1,5862 @@
+name="Acid Gap",
+A0="rnd( 1 )",
+A1=".5 + rnd( .3 )",
+
+
+H="a0",
+S="a1",
+V="(.4 + .6 * i ) * ( .5 * cos( (1-i) *  15.707963267 ) + .5 )",
+
+Vers=100
+name="Acid Gap 2",
+A0="rnd( 1 )",
+A1=".5 + rnd( .3 )",
+
+
+H="i^.2 + ( .12 * sin ( t / 2 ) ) + .4",
+S="a1",
+V="(.4 + .6 * i ) * ( .5 * cos( (1-i) *  15.707963267 ) + .5 )",
+
+Vers=100
+name="Acid Gap 5",
+A1=".7 + rnd( .3 )",
+
+
+H=".3 - sin ( .03 * t ) + i^( -.3 * cos( t/5 ) )",
+S=".9 + ( .1 * sin( .05 * t ) )",
+V="(.4 + .6 * i ) * ( .5 * cos( (1-i) *  15.707963267 ) + .5 )",
+
+Vers=100
+name="Acid Gap 6",
+A1=".7 + rnd( .3 )",
+
+
+H=".8 + .5 * sin ( .03 * t ) + .5 * i^(  1 + 1 * sin ( t/2 ) )",
+S=".8 + ( .5 * sin( .5 * t ) )",
+V="(.4 + .6 * i ) * ( .5 * cos( (1-i) *  15.707963267 ) + .5 )",
+
+Vers=100
+name="Aqua",
+H=".45",
+S="(1-i)^.3",
+V="i^.7",
+
+Vers=100
+name="Back in the 70s (red-blue)",
+/* ColorMap for G-Force                                  */
+/* ----------------------------------------------------- */
+/* Back in the 70s (red/blue) by Christian Lupp, Germany */
+/*                                                       */   
+/*                            c.lupp@chilli-lab.com      */   
+/* ----------------------------------------------------- */
+
+H="1 - (i * .33)", // Only the third of the colorweel is used 
+																			   // in that colormap (from red [0/360] to blue [240])
+
+S="1",             // Clear colors
+
+
+V="1- (sin ((i * 6.28) + (.6 * t) )/2)",
+				               // The animation of black mixed into this color splace
+
+Vers=100											// This should always equal the version of G-Force the 
+																						// colormap is written for (times one hundred)
+
+name="Bizarro-ColorWheel",
+
+
+H="wrap( .02 * t )",
+S="1",
+V="1-i^1.4",
+
+Vers=100
+name="Bizarro Mystery Unveiled",
+A0="rnd( 1 )",
+
+
+H="a0",
+S="i^2.9",
+V="i^.9",
+
+Vers=100
+name="Blood",
+H=".999",
+S="(1-i)^.3",
+V="i^.35",
+
+Vers=100
+name="ColorWheel",
+/*  
+   This documents how a G-Force ColorMap works.  Please be familiar with the information already presented in the G-Force documentation.  
+
+   Deltafields are no more than a function:  you give an image to a deltafield and it hands you back a new image.  This file is no more than a recipe G-Force follows to go from an input image to an output image (see the "Background" section in the documentation).
+   To make a new frame, G-Force uses the current deltafield to move each pixel in the input frame to the output frame.  This process involves sequentually stepping through every pixel in the output frame, asking the current deltafield the source pixel location for the current pixel, and copying the the source pixel to the destination:
+
+for (x,y) = each pixel in the output frame {
+   (sx, sy) = ask the current deltafield for the "source location" for (x,y)
+   i = pixel value of (sx, sy) in the source frame
+   (i is a value from 0 to 255, 255 being the foreground/brightest)
+   decrease i
+   set the pixel value at (x,y) in the destination frame to i
+}
+
+   When G-Force finishes this loop, it must now draw the frame.  The OS will want to know what RGB color is meant by all the 0 to 255 pixel values in the frame, so we have to tell it pixels that are 0's are color A, pixels that are 1's are color B, pixels that are 2's are color C, and so on.  In other words, G-Force uses a "black box" called a ColorMap that translates pixel values into actual RGB colors (ie, it maps each index value into a certain color).  Therefore, ColorMap files like this one include a variable that mean the pixel value (the variable name happens to be "i" for "intensity" and instead of going from 0 to 255, it's scaled from 0 to 1).  
+   Finally, we may may want a colormap to change though time (ex, slow transitions from green to blue every few seconds).  To allow this, you have access to the variable "t", representing the system time (in seconds).  
+   In summary, a colormap is a path through the HSV color space, parameterized by i, and able to vary through time.  
+   When G-Force needs to draw pixel having intensity i, it evaluates three functions (of i), H, S, and V.  If you're not familiar with the HSV color space, play around in Photoshop or another darkroom to get a feel for it.  The HSV expressions in a ColorMap file always range of 0 to 1:
+Hue:         The angle in the color wheel; the color content/essence:
+        Red=0, Magenta=0.8333
+        Blue=0.6666, Cyan=0.5
+        Green=0.3333 Yellow=0.1666
+Saturation:  How much of the hue is present:
+           No Hue/Gray=0
+        Full Hue=1
+Value:       The amount of black (ie, brightness)
+        Full Black=0
+        No Black=0
+
+   See the waveshape tourtorial file for a complete list of functions and operators available. In a colormap, the only two variables you have access to are t, the system time index (in seconds) and i.
+
+*/ 
+
+/*  Here, the slowly change the hue through time, using wrap() and t.  wrap() just wraps a value back to 0 when it goes over 1 (ex, wrap( 2.31 ) == .31 ) */
+H="wrap( .03 * t )",
+
+//  Let's keep the saturation at 1 to get only pure hues
+S="1 - .6 * i^2.5",
+
+/*  Putting i to a weird exponent effects how quickly the color dissolves into the background.  Try changing the exponent and watching the effects...  Use a graphing calculator and put x^whatever to see what the intensity falloff will be like.  After a while you'll get a "feel" for how exponents affect numbers based on how close/far they are from 1. */
+V="i",
+
+
+// This should always equal the version of G-Force they're written for (times one hundred)
+Vers=100
+
+// That's right, there's only four things in a ColorMap file: H, S, V, and Vers
+
+
+name="DT - Antarctis",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  // Red=0, Magenta=0.833
+  // Blue=0.667, Cyan=0.5
+  // Green=0.333 Yellow=0.167
+ H="0.667-0.4*i^2",
+ 
+  // 0=Grey, 1=Full Color
+ S="1-0.3*i+sin(i*5)",
+ 
+  // 0=Black, 1=Full Bright
+ V="i^0.3+i",
+ 
+ Vers=100
+ name="DT - Glows",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  // Red=0, Magenta=0.833
+  // Blue=0.667, Cyan=0.5
+  // Green=0.333 Yellow=0.167
+ H="wrap( 0.78+0.1*sin(t) )",
+ 
+  // 0=Grey, 1=Full Color
+ S="1-sin(i)-i^7",
+ 
+  // 0=Black, 1=Full Bright
+ V="-0.5+2.5*sin(i)+i^5",
+ 
+ Vers=100
+ name="DT - GreenPoison",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  // Red=0, Magenta=0.833
+  // Blue=0.667, Cyan=0.5
+  // Green=0.333 Yellow=0.167
+ H="wrap( 0.1+0.5*i^0.6+0.68*sqwv(1.999-i) )",
+  
+  // 0=Grey, 1=Full Color
+ S="1+0.5*sin(i^0.6*3)-i^2+sqwv(1.999-i)",
+ 
+  // 0=Black, 1=Full Bright
+ V="2*sqwv(1.999-i)-sin(i^0.6*7)",
+ 
+ Vers=100
+ name="DT - Horror",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  // Red=0, Magenta=0.833
+  // Blue=0.667, Cyan=0.5
+  // Green=0.333 Yellow=0.167
+ H="wrap( 0.667-0.4*sqr(i)-0.2*sin(i*10)+0.1*sqwv(1.9-i ) )",
+ 
+  // 0=Grey, 1=Full Color
+ S="1-0.3*i",
+ 
+  // 0=Black, 1=Full Bright
+ V="sin(i*15)+sqwv(1.999-i)",
+ 
+ Vers=100
+ name="DT - Lake of Fire",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  // Red=0, Magenta=0.833
+  // Blue=0.667, Cyan=0.5
+  // Green=0.333 Yellow=0.167
+ H="0.4*i^2",
+ 
+  // 0=Grey, 1=Full Color
+ S="1-0.5*i+sin(i*5)",
+ 
+  // 0=Black, 1=Full Bright
+ V="i^0.3+i",
+ 
+ Vers=100
+ name="DT - Metal",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  // Red=0, Magenta=0.833
+  // Blue=0.667, Cyan=0.5
+  // Green=0.333 Yellow=0.167
+ H="wrap( 0.85+wrap(t*0.1)-i*0.7 )",
+ 
+  // 0=Grey, 1=Full Color
+ S=".2229-i^13",
+ 
+  // 0=Black, 1=Full Bright
+ V="1-sin(1.2+8*i)^2+i^13",
+ 
+ Vers=100
+ name="DT - Neon Knights",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  // Red=0, Magenta=0.833
+  // Blue=0.667, Cyan=0.5
+  // Green=0.333 Yellow=0.167
+ H="wrap(t*0.05 +i*0.2 )",
+ 
+  // 0=Grey, 1=Full Color
+ S="1-0.7*sin(1.2+12*i^0.5)^2-sqwv(1.999-i)",
+ 
+  // 0=Black, 1=Full Bright
+ V="1-sin(1.2+12*i^0.5)+sqwv(1.999-i)",
+ 
+ Vers=100
+ name="DT - November Rain",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  // Red=0, Magenta=0.833
+  // Blue=0.667, Cyan=0.5
+  // Green=0.333 Yellow=0.167
+ H="0.667",
+ 
+  // 0=Grey, 1=Full Color
+ S="1-sin(i*1)",
+ 
+  // 0=Black, 1=Full Bright
+ V="sin(i)+2*sqwv(1.999-i)",
+ 
+ Vers=100
+ name="DT - Ocean Club",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  // Red=0, Magenta=0.833
+  // Blue=0.667, Cyan=0.5
+  // Green=0.333 Yellow=0.167
+ H="0.667-0.4*i^2",
+ 
+  // 0=Grey, 1=Full Color
+ S="1-0.3*i",
+ 
+  // 0=Black, 1=Full Bright
+ V="i^0.3+i",
+ 
+ Vers=100
+ name="DT - Plastic",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  // Red=0, Magenta=0.833
+  // Blue=0.667, Cyan=0.5
+  // Green=0.333 Yellow=0.167
+ H="wrap( sin(5*wrap(t*0.01)) )",
+ 
+  // 0=Grey, 1=Full Color
+ S="sin(5*i)",
+ 
+  // 0=Black, 1=Full Bright
+ V="1-sin(8*i)-pos(0.03-i)*35+i^6",
+ 
+ Vers=100
+ name="DT - Purple Haze",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  // Red=0, Magenta=0.833
+  // Blue=0.667, Cyan=0.5
+  // Green=0.333 Yellow=0.167
+ H="0.666+0.3*i",
+ 
+  // 0=Grey, 1=Full Color
+ S="1-i^2",
+ 
+  // 0=Black, 1=Full Bright
+ V="i^0.6",
+ 
+ Vers=100
+ name="DT - Silver Machine",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  // Red=0, Magenta=0.833
+  // Blue=0.667, Cyan=0.5
+  // Green=0.333 Yellow=0.167
+ H="0.666",
+ 
+  // 0=Grey, 1=Full Color
+ S="1-abs(sin(i^.6*5))",
+ 
+  // 0=Black, 1=Full Bright
+ V="abs(sin(i^.6*5))",
+ 
+ Vers=100
+ name="DT - Wild West End",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  // Red=0, Magenta=0.833
+  // Blue=0.667, Cyan=0.5
+  // Green=0.333 Yellow=0.167
+ H="i*0.2",
+ 
+  // 0=Grey, 1=Full Color
+ S="1-i",
+ 
+  // 0=Black, 1=Full Bright
+ V="2*i^0.5-1.8*i^1.8",
+ 
+ Vers=100
+ name="Dali",
+/*
+
+For Salvador Dali...   
+
+				-E. Kodotai        kodotai@mi.freei.net      */
+
+A1=".7 + rnd( .3 )",
+
+
+H="wrap( .6 + sin ( .07 * t ) + i^( -.5 * sin ( .08 * t ) ) )",
+S=".7 + ( .3 * sin( wrap ( .05 * t ) ) )",
+V="(.4 + .6 * i ) * ( .5 * cos( (1-i) *  15.70796326781 ) + .5 )",
+
+Vers=100
+name="Dark Rainbow",
+// Dark Rainbow by Erik, aka HHunter
+
+H="i^1.6", 
+S="1",
+V="i",
+Vers=100
+name="DayDream",
+// Day Dream By Demonseed
+// Acid Gap update ver 1.6
+
+H="i^.4",
+S="i^.6",
+V="(.4 + .6 * i ) * ( .5 * cos( (1-i) *  15.707963267 ) + .5 )",
+
+
+Vers=100name="ElectricAcid",
+// Electric Acid by Angelseed
+// based on: Steel
+// Enhanced by Deimos of the Sixth Order
+// Acid Gap ver 2.2
+
+
+H="wrap(1-i*(.8))",
+S="wrap(i*(-.4))",
+V="(.4 + .6 * i ) * ( .5 * cos( (1-i) *  15.707963267 ) + .5 )",
+
+Vers=100name="Firestorm",
+// Firestorm by Andy O'Meara
+
+H=".166 * i^1.9",
+S="1",
+V="i^.9",
+
+Vers=100
+name="Green",
+H=".369",
+S="(1-i)^.3",
+V="i^.7",
+
+Vers=100
+name="Hero",
+H=".666",
+S="(1-i)^.3",
+V="i^.7",
+
+Vers=100
+name="Ice Nightshade",
+
+
+H="wrap( (.7 - .4 * i )^.6 )", 
+S=".9",
+V="i^.9",
+
+Vers=100
+name="Lust",
+H=".9",
+S="(1-i)^.3",
+V="i^.7",
+
+Vers=100
+name="Midnight Dream",
+
+
+H="wrap( (.713 - .4 * i )^.6 )", 
+S=".48",
+V="i^.29",
+
+Vers=100
+name="Mononoke",
+//Another color  config.  Reminded me of the anime Mononoke Hime, hence the name. --A.C.
+
+H="wrap( .25 + i^.75 )",
+S=".39",
+V="i^2",
+
+Vers=100name="Muted Middle",
+/*
+ * Muted Middle
+ * Written my Stephen Ostermiller (gforce@ostermiller.com)
+ * (Check out the mp3 software I have written at
+ * www.ostermiller.com)
+ *
+ * This is my first attempt at writing a color map.
+ * The aim with this is to make gforce more colorful.
+ */
+
+/*
+ * ******    HUE     ******
+ *
+ * Assign each intensity to a different color.
+ * Colors change with time.
+ *
+ * Dividing i by 2 ensures that the background
+ * and the foreground colors will be 180 degrees
+ * apart on the color wheel.
+ *
+ * The .016 is the time scaling factor.  Changing
+ * this value effects how fast the colors change
+ * in time. (Bigger Value = Change Faster)
+ * (If this value is increased, you will need to
+ * increase the scaling factor)
+ * Right now I have it changing rather slowly.
+ * This way, everytime it loads this color map,
+ * it will probably look like a new color map because
+ * the time is enough different from the last time.
+ */
+H="wrap( .5 * i + .016 * t )",
+
+/*
+ * ****** SATURATION ******
+ * ******   VALUE    ******
+ *
+ * Saturation and value have the same formula.
+ * The idea is to make the background and
+ * foreground colors be the brightest.
+ * I don't want stuff in between to be the focus
+ * of my attention, so it is muted.
+ */
+S="abs(i-.5) + .5",
+V="abs(i-.5) + .5",
+
+Vers=100name="Mystery Unveiled",
+A0="rnd( 1 )",
+
+H="a0",
+S="(1-i)^1.5",
+V="i^.4",
+
+Vers=100
+name="Mystery Unveiled - Dim",
+A0="rnd( 1 )",
+
+H="a0",
+S="(1-i)^1.5",
+V="i^1.3",
+
+Vers=100
+name="Mystery Unveiled - Jellyfish",
+A0="rnd( 1 )",
+
+H="a0",
+
+// Make the 14th shade from black into white
+// sqwv( 10 * ( i * 255 - 14 ) ) equals 1 when i == 14/255 and 0 otherwise
+S="(1-i)^.7 - sqwv( 10 * ( i * 255 - 14 ) )",
+V="i^.7     + sqwv( 10 * ( i * 255 - 14 ) )",
+
+Vers=100
+name="New Acid Gap 6",
+
+
+H=".6 + sin ( .03 * t ) + i^( -.2 * sin ( t/5 ) )",
+S=".5 + ( .5 * sin( .05 * t ) )",
+V="(.4 + .6 * i ) * ( .5 * cos( (1-i) *  15.707963267 ) + .5 )",
+
+Vers=100
+name="Orange To Blue",
+//acbrera@mac.com
+//One of my favorite color combinations.  Hope you enjoy.  --A.C.
+
+H=".8 - (.7 * i^2.5)",
+S=".99",
+V="i^1.5",
+
+Vers=100
+name="Punkin'",
+H=".05625",
+S="(1-i)^.24",
+V="i^.35",
+
+Vers=100
+name="Purple & Blues",
+// Purple & Blues by Andy O'Meara
+
+H=".6666 + .166 * i^1.4",
+S=".5 + .5 * (1.8*i-1)^2",
+V="i^.4",
+
+Vers=100
+name="Purple & Blues II",
+// Purple & Blues II
+
+H=".66 + .166 * i^1.4",
+S=".9 + .9 * (1.18*i-1)^2",
+V="i^.4",
+
+Vers=100
+name="Purty Acid Gap",
+A1=".7 + rnd( .3 )",
+
+
+H=".8 + .5 * sin ( .03 * t ) + .5 * i^(  1 + 1 * sin ( t/2 ) )",
+S=".8 + ( .5 * sin( .5 * t ) )",
+V="(.4 + .6 * i ) * ( .5 * cos( (1-i) *  15.707963267 ) + .5 )",
+
+Vers=100
+name="Scythe",
+
+
+H="wrap( (.513 - .4 * i )^.26 )", 
+S=".32",
+V="i^.9",
+
+Vers=100
+name="SolarWinds",
+H=".14159265",
+S="(1-i)^.3",
+V="i^.7",
+
+Vers=100
+name="Strawberry",
+H="(.99 - .4 * i )^.6", 
+S="(1-i)^.27",
+V="i^.29",
+
+Vers=100
+name="StrawberryDreams",
+// Strawberry Dreams by Demonseed
+// Acid Gap ver 1.6
+
+H="(.99 - .4 * i )^.6", 
+S="(1-i)^.27",
+V="(.4 + .6 * i ) * ( .5 * cos( (1-i) *  15.7079632 ) + .5 )",
+
+Vers=100
+name="Sunshine",
+// Sunshine in a Jar By Demonseed
+// Based on Sunset
+
+H="1-((.99 - .4 * i )^.6)", 
+S="1 - (.123456789 / .987654321)",
+V="(.4 + .6 * i ) * ( .5 * cos( (1-i) *  15.707963267 ) + .5 )",
+
+
+Vers=100
+name="Teal",
+H=".525",
+S="(1-i)^.3",
+V="i^.7",
+
+Vers=100
+name="The Spectrologist's Assistant",
+/*
+A mesmerizing display of soft glowing ivory and crimson tones
+				-E. Kodotai  																										kodotai@mi.freei.net
+
+*/
+
+H="0.5+0.2*sin(i*3.1456+t*0.004)+0.2*sin(t*0.08)", 																   							
+
+V="0.6+0.2*sin(i*15*cos(0.01*t)+t*0.01)+0.2*cos(t*0.1)",             
+
+S="0.6+0.4*cos(i*12+t*0.05)",
+				              
+
+Vers=100											
+																				
+
+name="6 Feet Under",
+// 6 Ft. Under  by Demonseed
+// Waves fall away then stall in the center
+
+Aspc=1,
+
+A0="1/.7",
+
+
+srcX=" tan( .7 * x ) * A0",
+srcY=" tan( .7 * y ) * A0",
+
+Vers=100name="Accident",
+// Created by Thomas Geier
+//ziggystar@gmx.de
+//Accident I
+
+Aspc=1,
+
+
+srcX="x+0.0005*sin(theta)+0.02*cos(x*y*6)",
+srcY="y+0.0005*cos(x*6)",
+
+Vers=100name="Claustrophobia",
+// Created by Thomas Geier
+//ziggystar@gmx.de
+//Claustrophobia
+//I know, this (or something similar) already exists
+//I made a rotating version
+
+Aspc=1,
+A0="rnd( PI )",		  
+// Angle
+A1="rnd( 0.25 )",		
+// speed
+
+srcR="r-sqr(cos(theta+A0)*r)*A1-.002",
+srcT="theta + rnd( .008 ) - .004",
+Vers=100name="Collapse & Turn",
+
+
+Aspc=1,
+
+srcR="1.01 * r",
+srcT="theta + .021",
+
+Vers=100
+name="Collapsing Star",
+
+
+Aspc=1,
+
+srcR=" r + .01",
+srcT=" theta",
+
+Vers=100
+name="Constant Out",
+
+
+Aspc=1,
+
+srcR=" r - .01",
+srcT=" theta",
+
+Vers=100name="Contrail",
+// "Contrail" by Andy
+
+Aspc=1,
+
+A0="rnd( 2 * PI )",      // Random angle
+A1="rnd( .028 ) + .002", // Random flow rate
+A2="a1 * sin( a0 )",     // x component
+A3="a1 * cos( a0 )",     // y component
+
+srcX="x + a3",
+srcY="y + a2",
+
+Vers=100name="DT - Boxes",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ Aspc=1,
+ 
+  //A0=number, A1=power
+ A0="8+rnd(10)",
+ A1="0.01+rnd(0.05)",
+ 
+ srcX="x*(0.995-A1+A1*sin(x*A0))",
+ srcY="y*(0.995-A1+A1*sin(y*A0))",
+ 
+ Vers=100
+ name="DT - Chaos",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+ A0="1+rnd(10)",
+ 
+ srcX="x*(0.995-0.06*trwv(y*A0))+0.01*sin(13*y)",
+ srcY="y*(0.995-0.06*trwv(x*A0))+0.01",
+ 
+ Vers=100
+ name="DT - Horizon",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ Aspc=1,
+ 
+  //A0=shrink, A1=horizon, A2=speed
+ A0="1.03 + rnd(0.02)",
+ A1="rnd(2)-0.5",
+ A2="0.015 + (rnd(0.07) * rnd(1))*(1+A1)",
+ 
+ srcX="x * A0",
+ srcY="y + A2 * (A1 + y -1)",
+ 
+ Vers=100
+ name="DT - Swirl",
+ /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  //A0=clockwise?, A1=swirlpower, A2=power
+ A0="sgn(rnd(2)-1)",
+ A1="7+rnd(13)",
+ A2="0.05 + rnd(.8)",
+
+ srcR="r + A2 * (0.006*(1-0.7*R)^3+0.005)",
+ srcT="theta + A0 * A2 * ((0.4+0.03*A1)*(1-0.7*R)^A1-0.02)",
+ 
+ Vers=100
+ name="DT - Tip",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+   //A0=X-out, A1=X-out(y), A2=Y-out, A3=Y-out(y)
+ A0="1-rnd(0.2)",
+ A1="rnd(0.3)",
+ A2="1-rnd(0.2)",
+ A3="rnd(0.3)",
+ 
+ srcX="x*(A0+y*A1)",
+ srcY="y*(A2+y*A3)",
+ 
+ Vers=100
+ name="DT - Water",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ 
+  //A0=out, A1=sinwaves, A2=power
+ A0="rnd(0.02)+0.01",
+ A1="rnd(60)+10",
+ A2="Pi/A1*0.8",
+ 
+ srcR="r-A0",
+ srcT="theta+A2*(1.3+sin(theta*A1))",
+ 
+ Vers=100
+ name="Dandelion Psychology",
+
+Aspc=1,
+
+srcR="r - .01 * sin( 19 * theta )",
+srcT="theta + .01 * ( cos( 41 * r ) + cos( 29 * r ) + ( .4 * sin( 19 * theta ) ) ) ",
+Vers=100
+name="Diamond",
+
+// Created by Caleb Mulford
+// Original code and inspiration by Brad Anderson (javalizard@mac.com) for G-Force
+// e-mail: cyno@netcom.com
+
+
+Aspc=1,
+
+srcX="x - .01 * r * tan(x+y)",
+srcY="y - .01 * r * tan(y-x)",
+
+Vers=100name="Directed Spread",
+Aspc=1,
+
+
+A0="rnd( 2 ) - 1",
+A1="rnd( 2 ) - 1",
+A2=".999 - rnd( .04 )",
+
+A3="A0 * ( 1 - A2 )",
+A4="A1 * ( 1 - A2 )",
+
+srcX="x * A2 + A3",  //"( x - A0 ) * A2 + A0",
+srcY="y * A2 + A4",  //"( y - A1 ) * A2 + A0",
+
+Vers=100
+name="Directrix Expand - X",
+
+
+Aspc=0,
+
+// Randomly chose a grainularity/noise offset to source point.
+A0="rnd( .0045 )",
+
+// Randomly choose the scale of outflow
+A1=".10 + rnd( .06 )",
+
+// Choose a random rotation factor
+A2=".003 + rnd( .005 )",
+
+
+srcR="( .99 - a1 * (abs( x )^ 1.3) ) * r - rnd( a0 )",
+srcT="theta - a2",
+
+Vers=100
+name="Directrix Expand - Y",
+
+
+Aspc=0,
+
+// Randomly chose a grainularity/noise offset to source point.
+A0="rnd( .0045 )",
+
+// Randomly choose the scale of outflow
+A1=".10 + rnd( .06 )",
+
+// Choose a random rotation factor
+A2=".003 + rnd( .006 )",
+
+
+srcR="( .99 - a1 * (abs( y )^ 1.3) ) * r - rnd( a0 )",
+srcT="theta + a2",
+
+Vers=100
+name="Disco Ball",
+// "Burst" by Doug Fawley
+
+Aspc=0,
+
+//A0=size of same-color areas--lower numbers=bigger areas
+//A1=speed of pull from outside
+//A2=speed of rotation (maybe should be negative, too)
+A0="rnd(10)+15",
+A1="1-rnd(.0001)",
+A2=".003+rnd(.003)",
+
+srcR="A1*trnc(r*A0)/A0",
+srcT="theta - A2",
+
+Vers=100name="Donut",
+
+
+Aspc=1,
+
+srcR="r - clip( .04 * sin( 6.2 * ( r - .5 ) ) ) - .008 * r",
+srcT="theta - .010",
+
+Vers=100name="Drawn and Quartered",
+// Drawn & Quartered by Demonseed
+// A pull from the center out
+
+Aspc=0,
+
+srcX="sin(x) + rnd( .008 ) - .005",
+srcY="sin(y) + rnd( .008 ) - .005",
+
+Vers=100name="Dreamscape",
+// Dreamscape by Demonseed
+// Based on Sunburst - Many
+// Welcome to My World... a world of Magic, of Mystery........Of Dreams
+
+
+Aspc=0,
+
+A0="trnc( 10 + rnd( 35 ) ) * PI",
+A1=".5 * .06",
+
+srcR="( ( 1 + sin( a0 * theta ) ) * A1 + .95 ) * r",
+srcT="theta - .0095 ",
+
+Vers=100name="Equalateral Hyperbola",
+
+
+Aspc=1,
+
+srcR="r - .18 * x * y",
+srcT="theta - .005",
+
+Vers=100name="Expand & Turn",
+
+
+Aspc=1,
+
+srcR=".97 * r",
+srcT="theta - .021",
+
+Vers=100
+name="Eyes",
+// "Eyes" by Kasuha
+
+Aspc=0,
+
+A0="1+rnd(1)",
+A1="0.05+rnd(0.2)",
+A2="( 0.5+rnd(.5) ) / a0",
+
+
+D0="2 * x * y * a0",
+D1="( y * y - x * x ) * a0 + a2",
+
+D2="a1 * ( rnd(2) - 1 )",
+
+srcX="x+(d0-x)*d2",
+srcY="y+(d1-y)*d2",
+
+Vers=100
+
+
+name="Flamage",
+
+
+Aspc=0,
+
+A0="trnc( 8 + rnd( 5 ) ) * PI",
+A1=".5 * .06",
+
+srcR="( ( 1 + sin( a0 * theta ) ) * a1 + .93 ) * r",
+srcT="theta + (.02 * sin(20 * r))",
+
+Vers=100name="Flamin Ice Cubes",
+
+Aspc=1,
+
+x0="rnd( 10 )",
+y0="rnd( 10 )",
+
+/*
+s0=".01",
+s1="4",
+s2="3.5",
+p1="8",
+p2="8",
+*/
+
+srcX="x + .005 * ( 4 * sin( 8 * y ) - abs( 1.5 * sin( 8 * y ) ) )",
+srcY="y + .005 * ( 4 * cos( 8 * x ) - abs( 1.5 * cos( 8 * x ) ) )",
+Vers=100
+name="Flee",
+// Created by Thomas Geier
+//ziggystar@gmx.de
+//Flee
+
+
+Aspc=1,
+
+A0="rnd(0.02) + .001",	//Speed
+A1="2 * A0",
+
+srcX="seed(y) * 0 + rnd( A1 ) + x - A0",
+srcY="y",
+
+Vers=100name="Flower Power",
+// Created by Thomas Geier
+//ziggystar@gmx.de
+//Flower Power
+
+//I know, this (or something similar) already exists(this is in a different velocity)
+
+Aspc=1,
+
+A0="2+trnc(rnd(10))",
+A1="rnd(0.06)-0.03",
+
+srcR="r+A1*sin(theta*A0 + 1.571)", // 1.571 == PI / 2
+srcT="theta+A1*sin(theta*A0)",
+
+Vers=100name="Fractal sweetness",
+
+// Created by Caleb Mulford
+// Original code and inspiration by Brad Anderson (javalizard@mac.com) for G-Force
+// e-mail: cyno@netcom.com
+
+
+
+Aspc=1,
+
+srcX="tan(x+y)",
+srcY="sin(y-x)",
+
+Vers=100name="Free Yourself",
+/*  How often I rebel against the One who shows me love that I do not deserve.  He's always there; I just fail to seek Him.
+
+In his novel Mere_Christianity, C.S. Lewis writes:
+   "A man who was merely a man and said the sort of things Jesus said would not be a great moral teacher. He would either be a lunatic - on the level with a man who says he is a poached egg - or he would be the devil of hell. You must take your choice. Either this was, and is, the Son of God, or else a madman or something worse. You can shut Him up for a fool or you can fall at His feet and call Him Lord and God. But let us not come with any patronizing nonsense about His being a great human teacher. He has not left that open to us."
+
+   Indeed.  You're not doing yourself any favors if you to leave these questions unresolved for yourself by keeping your mind always busy with other things.  Think, ponder, make a decision and commit to stand by it.  I offer that one of the choices will take you far while the other will lead you back to where you began.
+
+   There's many good sites, but http://www.ccci.org/whoisjesus/interactive-journey/ is a good site that can introduce you to what being a Christian is really all about.  
+
+Andy
+
+*/
+
+
+Aspc=1,
+
+// There's a 1 in 20 chance a0 will evaluate to be .015, otherwise, it's 0
+A0=".015 * ( 1 - clip( flor( rnd( 20 ) ) ) )",
+
+D0="clip( sqwv(x * 10) * sqwv(y * 1.5) + sqwv(x * 2) * sqwv(( y - .25 ) * 10) ) * a0 + .985",
+
+
+srcX="x * d0",
+srcY="y * d0",
+
+Vers=100
+name="Freezymelt",
+
+Aspc=1,
+
+srcX="x",
+srcY="y + .005 * ( 3 - ( ( 4 - rnd( 2.5 ) ) * cos( 8 * x ) ) )",
+Vers=100
+name="Gail Force Winds",
+// Gail Force Winds by Demonseed
+// Based on Gravity
+// High winds blast the wave to shreds
+
+// (...not ment to insult or depress survivors from any hurricane, tsunami or flood...)
+
+Aspc=1,
+
+srcX="x + rnd( .050 ) + .003",
+srcY="(y - .03) - ((y-1.3) * .04)",
+
+Vers=100
+name="Galaxy",
+// By August Schack
+// edwanji@visto.com
+
+A0="rnd( PI )",
+A1=".01 * ( .5+rnd(.5)+rnd(.5) )",
+A2=" .1 * ( .5+rnd(.5)+rnd(.5) )",
+
+Aspc=1,
+
+D0="2*theta+6.28*r+a0",
+
+srcR="r + A1*cos( D0 )",
+srcT="theta + A2*sin( D0 )",
+
+Vers=100
+
+name="Good ol LP",
+// Created by Thomas Geier
+// ziggystar@gmx.de
+//
+//Good Ol' LP
+
+Aspc=1,
+
+A0="rnd( 10 ) + 3",
+A1="rnd( 1000 )",
+
+D0="seed( A1 * trnc( A0 * r ) )",
+
+srcR="r",
+srcT="rnd(0.16)-0.08+theta",
+
+
+Vers=100
+
+name="Gravity",
+
+
+Aspc=1,
+
+srcX="x + rnd( .01 ) - .005",
+srcY="y - rnd( .01 ) - .005 - (y-1.3) * .04",
+
+Vers=100name="Gravity Ball",
+//Created by Justin Swidler
+//more configs at http://homepage.mac.com/whitecap
+
+Aspc=1,
+
+srcR="r * (.87 + .05 * (1+log( r * 15 ) ) )",
+srcT="theta",
+
+Vers=100
+name="HS101 Mess",
+/*
+ MESS 
+	created by Gwyn Perry
+	ANIMATION STUDENT AT UWCN
+	HEADSPIN101@YAHOO.CO.UK
+*/
+	
+Aspc=0,
+
+srcX=".997 * x - .005 + rnd( .01 )",
+srcY="1.0025 * y - .005 + rnd( .01 )",
+
+
+Vers=100name="Hip-no-Therapy",
+Aspc=1,
+
+srcR=" r * .92 ",
+srcT=" theta - .090",
+
+Vers=100
+name="In Or Out, Inner Turn",
+
+Aspc=1,
+
+A0=".95 + rnd( .06 )",
+
+
+srcR=" r * a0 ",
+srcT="theta - pos( 1 - r ) * .035",
+
+Vers=100name="Krabben",
+// Created by Thomas Geier
+//ziggystar@gmx.de
+//Krabben
+
+//I know, this (or something similar) already exists(this is in a different velocity)
+
+Aspc=1,
+
+A0="rnd(0.1)-.03",
+
+srcR="r+A0*x",
+srcT="theta+A0*sin(y*6)",
+
+Vers=100name="Left Turn & Flow Out",
+
+
+Aspc=1,
+
+srcR=".94 * r",
+srcT="theta - .007",
+
+Vers=100
+name="Linear Spread",
+
+/* 
+  This documents how a G-Force DeltaField works.  Please be familiar with the information already presented in the G-Force documentation.  Next, read the info in the ColorMap "ColorWheel".
+
+  G-Force will run what this file says for every pixel of the output frame, and a deltafield does no more than return a 2D coordinate given some other coordinate.  Deltafields can access this coordinate using one or more of "X", "Y", "R", and "THETA", with the center of the frame as (0,0).  Remember that the goal of a deltafield is to return a source coordinte for the given coordinate, and deltafields return this coordinate in one of two ways:
+
+1) defining "srcX" and "srcY"  (carteasean cords), or
+2) defining "srcR" and "srcT"  (polar cords)
+  
+   Note that you're free to use any mathematical function listed in "Rotating Corridor".  If you're studying a deltafield or waveshape, plugging stuff into a graphing calculator will make things much easier!
+*/
+
+
+// When Aspc is 0, G-Force will "stretch" a deltafield to fit a rectangular frame.
+Aspc=1,
+
+/* (.9 * x, .9 * y) is a point 9/10 closer to (0,0) than (x, y).  This causes each frame to suck pixels outward from the center of the frame.  The [rnd( k ) - k/2] part just adds some noise/randomness to smooth things out a little.  */
+srcX=".93 * x + rnd( .008 ) - .004",
+srcY=".93 * y + rnd( .008 ) - .004",
+
+
+
+// This should always equal the version of G-Force they're written for (times one hundred)
+Vers=100
+
+
+/*  Mastered this example?  "Scattered Flow Out" is an example that uses polar coordinates.  Check out "Sunburst - Few" to see how you can use "A" variables to make a deltafield different each time it runs.   Finally, see "Swirly" to see an example that uses D vars.  */name="Marble",
+// Rolling Marble by Demonseed
+// based on:
+// Gravity
+
+
+
+Aspc=1,
+
+srcX="x",
+srcY="y + rnd( .01 ) + .005 + (r-1.3) * .04",
+
+Vers=100
+
+/*
+srcX="x + rand( .01 ) - .005",
+srcY="y - rand( .01 ) - .005 - (y-1.3) * .04",
+*/name="Nexus-Zero",
+// Nexus-Zero By Demonseed
+// A Holy Place where Evil Cannot Enter
+
+Aspc=0,
+
+srcR="r + ((rnd( .101 ) - x) * .005)",
+srcT="(theta - .03) - ((y-1.3) * .04)",
+
+Vers=100name="Noise",
+
+
+Aspc=1,
+
+srcX="x + rnd( .08 ) - .04",
+srcY="y + rnd( .08 ) - .04",
+
+Vers=100name="Nowhere",
+
+
+Aspc=0,
+
+srcX="x",
+srcY="y",
+
+Vers=100name="Once Upon A Time",
+// Created by Thomas Geier
+//ziggystar@gmx.de
+//Once Upon a Time
+
+Aspc=1,
+
+
+srcX="x-0.008*sin(x*3.14)*cos(y*3.14)",
+srcY="y-.05*y^3",
+
+Vers=100name="Paint",
+/*                                                     */
+/* Paint   v1.0                                        */
+/*  You won't find this @ the Home Depot               */
+/*                                                     */
+/* By Steve Steve Wheeler                              */
+/*  E-mail: stevewheeler@mac.com                       */
+
+
+Aspc= 1 ,
+
+
+srcR=" r ",
+srcT=" theta - rnd( .1333 ) ",
+
+
+Vers=100
+name="Phantom Mist",
+// Phantom Mist by Demonseed
+// Based on:
+// Sound of Lights Slide
+
+Aspc=0,
+
+srcX="x - .0014 * (y*y-.49)    + rnd(.01) - .005",
+srcY="y - .0014 * (x+1)*(x-.1) + rnd(.01) + .005",
+
+Vers=100name="Poinsetta",
+// Poinsetta by Demonseed
+// Based on Boxilite
+// Looks like the Christmas Flower
+
+
+A0="32",
+A1=".01",
+
+Aspc=1,
+
+srcR="r + a1 * sin( a0 * theta )",
+srcT="theta + a1 * sin( a0 * r )",
+
+Vers=100name="Psycho Disco Ball",
+
+Aspc=1,
+
+srcR="r - .01",
+srcT="theta + .01 * ( cos( 41 * r ) + cos( 29 * r ) + sin( 47 * theta ) ) ",
+Vers=100
+name="Psychosis - Relapse",
+// Psychosis - Relapse by Demonseed
+// Based on:
+// Swirl Your Mind
+
+Aspc=1,
+
+
+
+A0=".5", //rnd(.2)",	// Random swirl x pos
+A1=".5",   //rnd(.4)",  	// Random swirl y pos
+A2="(-1)*.5",   //rnd(.6)",
+A3="(-1)*.5", //rnd(.8)",
+
+
+D0=".021* ( ( sqrt( sqr( y - a1 ) + sqr( x - a0 ) ) +.17 ) ^ a2 )",
+
+
+srcR="r     - ( y - a1 ) * x*d0 - ( y - a3 ) * y*d0",
+srcT="theta + ( x - a0 ) * x*d0 + ( x - a2 ) * y*d0",
+
+Vers=100name="Quantum Ripple",
+// "Quantum Ripple" by DJ Alter-N8 (djaltern8@earthlink.net)
+// Inspired by Andy's "Quantum Theta"
+// Inspired by Justin and Jesse Swidler's "Spinner"
+
+Aspc=1,
+
+A0="2 * trnc( 2 + rnd( 6 ) )",
+A1="1.04 + rnd( .4 )",
+A2="rnd(.02)",
+
+
+srcR="(r * .97) + (r * a2 * sin(theta))",
+srcT="theta + a2 * (rnd(a1) * ( 2 + sin( 7 * r ) + sin( a0 * theta) ))",
+
+Vers=100name="Quantum Theta",
+// "Quantum Theta" by Andy
+// Inspired by Justin and Jesse Swidler's "Spinner"
+
+
+
+A0="2 * trnc( 2 + rnd( 5.5 ) )",  //  Quantum: How many pie pieces we have
+A1="1.03 + rnd( .4 )",            //  Speed factor
+
+A2=".92 + rnd( .10 )",   // Flow rate in/out
+A3=".005 + rnd( .03 )",  // Turn rate
+
+srcR="r * a2",
+srcT="theta + A3 * ( a1 + sin( a0 * theta ) )",
+
+Vers=100name="Radial Breakaway",
+
+
+Aspc=1,
+
+srcR="r * ( 1 + .16 * atan( .55 - r ) )",
+srcT="theta - .01",
+
+Vers=100name="Right Turn",
+
+
+Aspc=1,
+
+srcR="r * .99",
+srcT="theta + .009",
+
+Vers=100
+name="SOLs Base",
+
+// Create by Brad Anderson for G-Force
+//e-mail: javalizard@mac.com
+//I was really bored one early early Saturday morning after a night of fun and wrote a
+//few new delta fields
+
+//Sound of Lights Base
+//Interesting foreshortening, like driving really fast!
+
+Aspc=0,
+
+A0="7",
+A1="1.05 / (A0 + 1)",
+
+srcX="x * ((y + A0) * A1)",
+srcY="y - (y-1.2) * .03",
+
+Vers=100name="SOLs Perspective",
+
+// Create by Brad Anderson for G-Force
+//e-mail: javalizard@mac.com
+//I was really bored one early early Saturday morning after a night of fun and wrote a
+//few new delta fields
+
+//Sound of Lights Perspective
+//does a good job of doing a perspective transformation, at least faking it
+
+Aspc=1,
+
+srcX="x + y/8",
+srcY="y - x/90",
+
+Vers=100name="SOLs Point and Hang",
+
+// Create by Brad Anderson for G-Force
+//e-mail: javalizard@mac.com
+//I was really bored one early early Saturday morning after a night of fun and wrote a
+//few new delta fields
+
+//Sound of Lights Point and Hang
+//sin curve on the x axis of the y
+
+Aspc=1,
+
+A0=".02 + rnd(.01)",
+A1="2 + rnd(5)",
+
+srcX="x + rnd( .002 ) - .001",
+srcY="y + a0 * sin(x*a1) + rnd( .002 ) - .001",
+
+Vers=100name="SOLs Tinsle",
+
+// Create by Brad Anderson for G-Force
+//e-mail: javalizard@mac.com
+//I was really bored one early early Saturday morning after a night of fun and wrote a
+//few new delta fields
+
+//Sound of Lights Tinsle
+//really looks like tinsle!
+
+Aspc=1,
+
+
+srcX="x + rnd( .006 ) - .003",
+srcY="y + rnd( .06 )",
+
+Vers=100name="SOLs Torch",
+
+// Create by Brad Anderson for G-Force
+//e-mail: javalizard@mac.com
+//I was really bored one early early Saturday morning after a night of fun and wrote a
+//few new delta fields
+
+//Sound of Lights Torch
+//Trys to look like a flame
+
+Aspc=1,
+
+
+srcX="x + rnd( .014 ) - .007",
+srcY="y - rnd( .06 )",
+
+Vers=100name="SOLs Warp",
+
+// Create by Brad Anderson for G-Force
+//e-mail: javalizard@mac.com
+//I was really bored one early early Saturday morning after a night of fun and wrote a
+//few new delta fields
+
+//Sound of Lights Warp
+//This one started with the Statship Enterprise D warp field
+//so I tried to make it into a delta field but what came out is this
+//pseudo shell, pseudo tornado like clouds, pseudo blender like Delta Field
+//interesting...  hard to read the code, eh?
+
+A0=".03 + rnd( .04 )",
+A1=".2 + rnd( .10 )",
+A2=".1 + rnd( .08 )",
+
+Aspc=1,
+
+
+//	srcx = x + more as it goes out on the x - y axis
+//the plus .002 is in there because there was artifacting on the x=0 line
+srcX="x + (abs(x+.002)^.01) * a0 - abs(y) * a1 + rnd( .005 ) - .0025",
+srcY="y + y * x * a2 + rnd( .005 ) - .0025",
+
+Vers=100name="SOLs Waves",
+// Create by Brad Anderson for G-Force
+//e-mail: javalizard@mac.com
+//This one was a procrastination from class, :P
+
+//Sound of Lights Waves
+//Looks like a reflection in the waves...  or from underneath the ocean?
+
+Aspc=1,
+
+srcX="x * .97",
+srcY="y + (cos(((y+1)^2.7) * 10) + 1.5) / 40",
+
+Vers=100name="Scattered Flow In",
+
+
+Aspc=1,
+
+srcR="(.99 + rnd( .11 ) ) * r",
+
+srcT="theta + .007",  // Turn everything a little
+
+Vers=100
+name="Scattered Flow Out",
+
+
+Aspc=1,
+
+srcR="(.93 + rnd( .05 ) ) * r",
+
+srcT="theta + .003",  // Turn everything a little
+
+Vers=100
+name="Simple Sine-Sphere",
+
+
+Aspc=0,
+
+
+srcR="r + .02 * sin(  6.2831853 * r )",
+srcT="theta + .015",
+
+Vers=100name="Sincos",
+A0=".87 + rnd( .07 )",
+
+srcR="r * A0",
+srcT="theta + .1 * sin( r * 10 ) - .1 * cos( r * 10 )",
+Vers=100name="Sine Multi-Circ",
+
+
+Aspc=1,
+
+A0="pos( rnd(0.2)-0.1 )*sgn(rnd(2)-1)",
+A1="5 + rnd( 15 )",
+
+srcR="r * (.88 + .05 * (1+sin( r * a1 ) ) )",
+srcT="theta + a0",
+
+Vers=100
+name="Sine Slide",
+
+A0="17", // 2 + rnd( 16 )",
+A1=".020", // * ( 1 + rnd( 4 ) )",
+
+Aspc=0,
+
+srcX="x - sgn( x ) * a1 * ( 1 - cos( a0 * x ) ) - .02 * x + .001 - rnd( .002 )",
+srcY="y + .001 - rnd( .002 )",
+
+Vers=100name="Sphere",
+
+
+Aspc=1,
+
+A0="rnd( .1 )",      // osc magnitde
+A1="3 + rnd( 7 )",   // osc freq
+A2=".9 + rnd( .3 )",  // Sphere radius
+
+srcR="r * ( 1 + .09 * ( r - a2 ) )",
+srcT="theta + a0 * sin( a1 * r )",
+
+Vers=100
+name="Sunburst",
+
+
+Aspc=1,
+
+A0="trnc( 1 + rnd( 2.1 ) ) * 3.141592653",
+
+
+srcR="( ( 1 + cos( a0 * theta ) ) * .5 * .1 + .89 ) * r",
+srcT="theta + .005",
+
+Vers=100name="Swirly",
+// By August Schack
+// edwanji@visto.com
+
+A0="sgn(.5 - rnd(1))*(6 + rnd( 2 ))",//Rotation Speed
+A1="1000 + rnd( 1000 )",//Rotation Falloff
+A2="rnd(.5)+rnd(.5)", //X0
+A3="rnd(.5)+rnd(.5)", //Y0
+
+A4="sgn(.5 - rnd(1))*(6 + rnd( 2 ))",//Rotation Speed
+A5="1000 + rnd( 1000 )",//Rotation Falloff
+A6="rnd(.5)+rnd(.5)", //X1
+A7="-rnd(.5)-rnd(.5)", //Y1
+
+A8="sgn(.5 - rnd(1))*(6 + rnd( 2 ))",//Rotation Speed
+A9="1000 + rnd( 1000 )",//Rotation Falloff
+A10="-rnd(.5)-rnd(.5)", //X2
+A11="rnd(.5)+rnd(.5)", //Y2
+
+A12="sgn(.5 - rnd(1))*(6 + rnd( 2 ))",//Rotation Speed
+A13="1000 + rnd( 1000 )",//Rotation Falloff
+A14="-rnd(.5)-rnd(.5)", //X3
+A15="-rnd(.5)-rnd(.5)", //Y3
+
+Aspc=1,
+
+D0="(sqr(x+a2)+sqr(y+a3))",
+D1="(A0/(10+(d0*A1)))",
+
+D2="(sqr(x+a6)+sqr(y+a7))",
+D3="(A4/(10+(d2*A5)))",
+
+D4="(sqr(x+a10)+sqr(y+a11))",
+D5="(A8/(10+(d4*A9)))",
+
+D6="(sqr(x+a14)+sqr(y+a15))",
+D7="(A12/(10+(d6*A13)))",
+
+srcX="x + (d1*(y+a3) + d3*(y+a7) + d5*(y+a11) + d7*(y+a15))",
+srcY="y - (d1*(x+a2) + d3*(x+a6) + d5*(x+a10) + d7*(x+a14))",
+
+Vers=100
+
+name="The Lake",
+/*	The Lake			*/
+/*	Deltafield by Thomas Geier	*/
+/*	eMail: ziggystar@gmx.de		*/
+
+
+Aspc=0,
+
+srcR="r+0.02*sin(theta)",
+srcT="theta+0.02*sin(r)",
+
+Vers=100name="The MAW",
+/*                                                     */
+/* The MAW   v1.0                                      */
+/*  BlackHole express                                  */
+/*                                                     */
+/* By Steve Steve Wheeler                              */
+/*  E-mail: stevewheeler@mac.com                       */
+
+
+Aspc= 1,
+
+
+srcR="  r  + 0.0119 ",
+srcT=" theta - ( .055 * ( r - .324 ) ) * ( r + 0.279 ) ",
+
+
+Vers=100
+name="Theta Divergence",
+
+
+A0="2 + rnd( 16 )",
+A1=".01 + rnd( .03 )",
+A2=".002 + rnd( .006 )",
+
+
+Aspc=1,
+
+
+srcR="pos( r - a2 )",
+srcT="theta + a1 * sin( a0 * r )",
+
+Vers=100name="Thick River",
+
+Aspc=1,
+
+srcX=" x + 0.015 * sin( 5 * y ) * cos ( 3 * y + x )", 
+srcY=" y - 0.017 * cos( 3 * y * y + 5 * x ) * cos ( 2 * x + y )",
+
+Vers=100name="Tiles",
+
+
+Aspc=1,
+
+A0="1.90 * ( 1 + rnd( 2 ) )", // Tile Size
+A1=".005 * ( 1 + rnd( 1 ) )", // Tile flow speed
+
+srcX="x + a1 * ( 2 * ( ( (y+1) * a0 ) % 2 ) - 1 )",
+srcY="y + a1 * ( 2 * ( ( (x+1) * a0 ) % 2 ) - 1 )",
+
+Vers=100name="TimeWarp",
+// Created by Justin and Jesse Swidler
+
+Aspc=1,
+
+srcR="r ",
+srcT="theta + .08",  //pump up the speed.
+
+Vers=100name="Traffic Flow",
+
+Aspc=1,
+
+
+A0=".005 + rnd( .03 )",        // How fast the "traffic" flow is
+A1="A0 * ( .9 + rnd( .1 ) )",  // How blurry the "buildings" are
+
+srcX="x + A0 * sin( 8 * y ) - abs( A1 * sin( 8 * y ) )",
+srcY="y + A0 * cos( 8 * x ) - abs( A1 * cos( 8 * x ) )",
+Vers=100
+name="Tripping Hard",
+//Tripping Hard
+//made by Justin Swidler
+// http://homepage.mac.com/whitecap for more configs. 
+
+Aspc=1,
+
+srcR="r * .66",
+srcT="theta - .201",
+
+Vers=100name="Tropic Of Capricorn",
+//  Homage to the serenity of the wind...  
+							-E. Kodotai       kodotai@mi.freei.net  //
+
+
+Aspc=0,
+
+srcX="x - abs(y-1.6)*(y-1.65)*.01 + rnd(.01) - .009",
+srcY="y + rnd(.01) - .009",
+
+Vers=100name="Tunnel Vision",
+// Tunnel Vision by Angelseed
+// Flying Fast Through a Tunnel
+// Simmalar to Turbo Flow Out - More  but confined to a tunnel
+
+
+A0=".02 + rnd( .2 )",
+
+
+
+Aspc=0,
+
+
+srcR="( 1 - A0 * r ) * r",
+srcT="theta",
+
+
+Vers=100name="Twist of Fate",
+// A Simple Twist of Fate by Demonseed
+// If fate could be twisted would the outcome
+// benefit or destroy?
+
+
+Aspc= 1,
+
+srcX="x - .0119",
+srcY=" y - (.055*(x-.324))*(r+.279)",
+
+Vers=100name="Twister",
+// "Twister" by Kasuha
+
+
+A0="rnd(.4)-.2",
+A1="rnd(3)+3",
+
+Aspc=1,
+
+srcR="r/(1+( r*r - 1 )/( rnd(300)+5 ) ) + rnd(.025)",
+srcT="theta+a0*(2/(a1*r+1)-.5)",
+
+
+Vers=100
+
+name="Victorian Corset",
+/*Nothing is more beautifull than a woman in a corset....
+         -E. Kodotai   kodotai@mi.freei.net    */
+
+
+A3="sqr( 4 /5 )",
+
+Aspc=1,
+srcX="x ^ 2 - y ^ 2",
+srcY="y + ( x - a3 )* d0",
+
+A0="rnd( 1.6 ) - .8",  
+A1="rnd( 1.6 ) - .8",  
+A2="-1.7",
+
+D0=".021* ( ( sqrt( sqr( y - a1 ) + sqr( x - a0 ) ) +.17 ) ^ a2 )",
+
+Vers=100name="Watery Ripples",
+
+Aspc=1,
+
+srcR="r - .01",
+srcT="theta + .01 * ( cos( 41 * r ) + cos( 29 * r ) ) ",
+Vers=100
+name="Wet Paint",
+/*                                                     */
+/* Paint   v1.0                                        */
+/*  You won't find this @ the Home Depot               */
+/*                                                     */
+/* By Steve Steve Wheeler                              */
+/*  E-mail: stevewheeler@mac.com                       */
+
+
+Aspc= 1 ,
+
+
+
+srcX=" x ",
+srcY=" y - rnd( .022 ) ",
+
+
+
+Vers=100
+name="Wrap Your Brain Around This",
+// Create by Brad Anderson for G-Force
+//e-mail: javalizard@mac.com
+//This one was a procrastination from class, :P
+
+//Sound of Lights Waves
+//Looks like a reflection in the waves...  or from underneath the ocean?
+// + (cos(((y+1)^2.7) * 10) + 1.5) / 40
+Aspc=1,
+
+srcX="x - .4 * (sin(((x+2+(.15 * sin(5 * r)))^1.7) * 10) + 1.5) / 20",
+srcY="y - .4 * (cos(((y+2+(.15 * cos(5 * r)))^2.7) * 10) + 1.5) / 40",
+
+Vers=100name="Yes",
+// Created by Thomas Geier
+//ziggystar@gmx.de
+//Yes
+
+Aspc=1,
+
+
+srcR="r+0.02*x",
+srcT="theta",
+
+Vers=100name="one",
+/*                                                     */
+/* ONE   v1.1                                          */
+/*   Paint on acid                                     */
+/*                                                     */
+/* By Steve Steve Wheeler                              */
+/*  E-mail: stevewheeler@mac.com                       */
+
+
+Aspc= 0,
+
+
+
+
+srcR=" sin( r ) ",
+srcT=" theta - ( ( r - .042 ) * rnd( .09 ) ) ",
+
+
+Vers=100
+name="A Wounded Deer",
+
+
+
+
+A0="rnd( 2 ) - 1",    // X
+A1="rnd( 1 ) - .2",   // Y
+
+
+A2="t + 6",
+
+
+// Make the text fall like gravity
+X="A0",
+Y="A1 - .09 * sqr( pos( t - A2 ) )",
+
+/*  I bet Emily never thought she'd be quoted in a music visualizer (not that she'd have much idea what one was).   Nonetheless, her words are just as elegant and truthful today as they were when she composed them in the late 1800's.  I would have liked to meet you, Emily.  */
+ 
+
+TSze=14,
+
+
+
+PDur="11",
+
+
+
+Vers=100
+ name="Airport",
+/*  Wave                                    */
+/*                                          */
+/*  Look into the Sun                       */
+/*                                          */
+/* By Thomas Geier                          */
+/*  E-mail: ziggystar@gmx.de                */
+
+
+Aspc= 0 ,
+
+A0="(.5+rnd(2))*sgn(rnd(1)-.5)",
+
+A1="rnd(12)+4",
+
+C0="s^2",
+
+C1="sin(s*A1+t*A0)",
+
+X0="C0",
+Y0="C0",
+
+X1="-C0",
+Y1="C0",
+
+X2="-C0",
+Y2="-C0",
+
+X3="C0",
+Y3="-C0",
+
+
+Pen="C1^8",
+
+Stps="40",
+
+LWdt="C1^10*20",
+
+ConB=0,
+
+
+Vers=100
+name="Art, I Suppose",
+
+
+
+
+A0="rnd( -.9 )",      // X
+A1="rnd( 2 ) - 1",    // Y
+
+
+A2="t + 5",
+
+
+
+X="A0 + .04 * sqr( pos( A2 - t ) )",
+Y="A1",
+
+
+TSze=12,
+
+
+// the higher exponent supresses a trail when the text is young
+EPen="FADER * dt ^ 2.5", 
+
+
+
+PDur="14",
+
+
+
+Vers=100
+ name="Attack",
+/*
+
+Sperm Attack
+
+By Thomas Geier
+
+ziggystar@gmx.de
+
+*/
+
+NUM="3",
+
+Stps=15,
+
+
+Aspc=0,
+
+A0="t",
+A1="END_TIME-t",
+
+B0="sin((t-A0)/A1*3.14)",
+
+C0="sin(s*15+t*3)",
+
+
+X0="s*B0",
+Y0="0.4*B0*ID+0.1*C0",
+
+X1="s*B0",
+Y1="-0.4*B0*ID+0.1*C0",
+
+X2="-s*B0",
+Y2="0.4*B0*ID+0.1*C0",
+
+X3="-s*B0",
+Y3="-0.4*B0*ID+0.1*C0",
+
+LWdt="3",
+
+ConB=0,
+
+Vers=100name="Brain Candy",
+/* Brain Candy, by Jeff Osborn (jo009j@mail.rochester.edu)
+Nothing special..I was just fucking around and this came up :-P  You may see some similarities between it and Miri's Ball...thats because this lead to that */
+
+NUM="rnd(2) + 4",
+Stps=20,
+
+Aspc=1,
+
+A0=".1 + rnd(0.4)",
+
+B0="ID / NUM",
+B1="(END_TIME - t) * A0", // Rotation Speed in Y
+
+C0="0.3 * sin(t + (PI * B0 * 2))",  //Radius (and rotation in X)
+
+
+X0="C0 * cos( s * PI + PI * 1.5 )",
+Y0="0.3 * sin( s * PI +  PI * 1.5 * B1 )",
+
+
+
+ConB=1,
+
+LWdt="mag(s) * 12",
+Pen="rnd(0.6) + 0.5",
+
+Vers=100name="Centipede",
+
+
+Stps=1,
+
+
+
+Aspc=1,
+
+A0=".75",// + rnd( .3 )", // A Radius
+A1=".1 + rnd( .4 )", // B Radius
+
+A2="3 + rnd( 5 )", // Dot size
+
+A3=".5 + rnd( .5 )", // Rotation rate
+A4="1.1+ rnd( .4 )", // Orbit rate
+
+A5="rnd( 7 )", // Phase offset
+
+NUM="1 + rnd( 7 )",
+
+B0="t - .2 * ID + a5",
+
+B1="sin( a3 * b0 )",
+B2="cos( a3 * b0 )",
+
+B3="A0 * cos( a4 * b0 )",
+B4="A1 * sin( a4 * b0 )",
+
+
+X0="B3 * b2 - B4 * b1",
+Y0="B4 * b2 + B3 * b1",
+
+
+LWdt="a2",
+
+ConB=0,
+
+Vers=100name="Converge",
+// Converge by Andy
+
+
+
+Stps=27,
+
+
+Aspc=1,
+
+A0="t", // starttime
+A1=".1 + rnd( .3 )", // dr rate
+A2="3 + rnd( 7 )", // Dot size
+
+A3=".4 * ( ( rnd( 2 ) - 1 ) ^3 )", // Rotation rate
+
+
+NUM="1",
+
+B0="abs( ( t - a0 ) * a1 - 1.7 )",
+
+
+C0="a3 * t +  6.2831853 * s",
+
+X0="B0 * cos( c0 )",
+Y0="B0 * sin( c0 )",
+
+
+LWdt="a2",
+
+ConB=0,
+
+Vers=100name="Converge - Circle",
+// Converge by Andy - Circle editted by Tomi 
+Sajaniemi
+
+
+
+Stps=54,
+
+
+Aspc=1,
+
+A0="t", // starttime
+A1=".05 + rnd( .5 )", // dr rate
+A2="4 + rnd( 7 )",   // Dot size
+
+
+
+NUM="1",
+
+B0="abs( ( t - a0 ) * a1 - 1.7 )",
+
+
+C0="6.2831853 * s",
+
+X0="B0 * cos( c0 )",
+Y0="B0 * sin( c0 )",
+
+
+LWdt="a2",
+
+ConB=1, // Line between dots
+
+Vers=100
+
+name="Converge 3",
+// Converge 3 by Demonseed
+// Downward spin unto Oblivion
+
+
+
+Stps="3 + rnd( 15 )",
+
+
+Aspc=0,
+
+A0="t", // starttime
+A1=".1 + rnd( .3 )", // dr rate
+A2="3 + rnd( 9 )",   // Dot size
+
+A3=".1 + rnd( .9 )", // Rotation rate
+
+
+
+B0="abs( ( t - a0 ) * a1 - 1.7 )",
+
+B1="A3 * t",
+
+
+C0="B0 * sin( B1 + 6.2831853 * s )",
+C1="B0 * cos( B1 + 6.2831853 * s )",
+
+X0="C0",
+Y0="C1",
+
+X1="C1 * .7",
+Y1="C0 * .7",
+
+X2="C0 * .5",
+Y2="C1 * .5",
+
+
+LWdt="A2",
+
+ConB=0,
+
+Vers=100name="Crosshairs",
+
+
+
+Stps=4,
+
+
+
+
+Aspc=1,
+
+A0=".3 + rnd( .3 )",  // radius
+A1="- .1 - rnd( .4 )", // rotation rate
+A2=".001 + rnd( .12 )", // segment length
+
+
+// 2 to 7 angular divisions
+NUM="2 + rnd( 4.1 )",
+
+B0="a1 * t + 2 * PI * ( ID / NUM )",  // theta
+C0="a0 + a2 * s",    // r
+
+X0="C0 * cos( B0 )",
+Y0="C0 * sin( B0 )",
+
+
+
+
+ConB=1,
+
+Vers=100name="Cycling Dots",
+/* Particles for G-Force                      */
+/* ------------------------------------------ */
+/* Cycling Dots    by Christian Lupp, Germany */
+/*                                            */   
+/*                 c.lupp@chilli-lab.com      */   
+/* ------------------------------------------ */
+
+Aspc=0,                        // When Aspc is 0, G-Force will "stretch" a 
+                                // coordinates to fit a rectangular frame.
+
+Stps="11",                    // The number of dots within one line (-> steps).
+
+
+NUM="2",																	   		// The number of dotlines.
+
+// ****************** A-Variables are proceeded by the start of the effect.
+
+A0="t",   																				// Record start time.
+
+A1="1.1",  																		// The greater this is, the larger the speed.
+
+
+// ****************** B-Variables are proceeded by the start of the frame.
+
+B0="1.5 - a1 * (t - a0)",  // b0 is used for the speed of the animation.
+
+B1="sin(b0) / 8",											// Function for the behavior within the x-axis.
+
+B2="cos(b0) / 8",           // Function for the behavior within the y-axis.
+
+
+// ****************** Variables are proceeded for every step and every ID.
+
+Pen="1", 																	// The color of the dots.
+
+X0="(2 * s - 1) + (b1 * ((-1) ^ ID))",
+                              // ((-1) ^ ID)) is used to switch the sign of b1 for
+                              // the second dotline: 
+                              //            ID = 0 -> X0=(2*s-1)+b1
+                              //            ID = 1 -> X0=(2*s-1)-b1
+
+Y0="b2 * ((-1) ^ ID)",    // Here the term is also used to switch the sign.
+
+LWdt="( 35 * mag( s ) )^1.8 + 5",
+																														// The diameter of the dots is processed out 
+																														// of the magnitude of the step.
+
+ConB=0,																						// We want to have dots, so no line should be drawn
+																														// between the steps.
+
+Vers=100                     // This should always equal the version of G-Force the 
+                              // colormap is written for (times one hundred).
+
+name="DT - Birds",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ NUM="1",
+ ConB=1,
+ 
+ A0="t",
+ B0="(t - A0)/(END_TIME-A0)",
+ C0="1.4*(s-0.5)",
+ C1="mag(s)*c0^2",
+ C2="(0.3+0.6*sin(t))*abs(atan(C0*4))",
+
+B1="0.3*sin(t*0.3)",
+B2="0.3*sin(t*0.35)",
+
+B3="0.3*sin(t*0.4)",
+B4="0.3*sin(t*0.3+0.3)",
+ 
+
+ X0="B0*C0+ b1",
+ Y0="B0*(0.5*C2+ b3 +C1)+0.3",
+ 
+ X1="0.8*B0*C0+ b2",
+ Y1="B0*(0.4*C2+ b4 +C1)+0.3",
+  
+ 
+ Vers=100
+ name="DT - Explode",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ Stps=42,
+ NUM="1",
+ LWdt="1+12*B1*(s^2)",
+ 
+   //B0=starttime, B1=time(=size, 12*... is to move it of screen when done)
+   //B2, B3, B4= use big sound to restart, B5=speed,, B6=0:restart (new B0&B5)
+ B0="B0*B6+t*(1-B6)",
+ B1="clip(t-B0)+12*clip(sgn(t-B0-1))",
+ B2="(abs(mag(0.1))+abs(mag(0.3))+abs(mag(0.5))+abs(mag(0.7)))^2",
+ B3="B4",
+ B4="B4*0.87+1*pos(B2)",
+ B5="B5*B6+(2+rnd(3))*(1-B6)",
+ B6="1-clip(sgn(B2/(B3)-0.6))*clip(sgn(t-B0-1))",
+ C0="PI * s^2",
+ C1="B5 * B1 * sin( C0 )",
+ C2="B5 * B1 * 0.11 * cos( C0 ) * ( 0.4 + .6 * clip( sgn(s^2-0.5) ) )",
+ 
+ X0="C1",
+ Y0="C2",
+ X1="-C1",
+ Y1="C2",
+ 
+ Vers=100
+ name="DT - Galaxy",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ NUM=1,
+ Stps=333,
+ 
+ X0="1*sin(33*s-t*.3)*s",
+ Y0="0.4*cos(33*s-t)*s",
+ X1="1*sin(33*s-t*.3+Pi)*s",
+ Y1="0.4*cos(33*s-t+Pi)*s",
+ 
+ Vers=100
+ name="DT - Mysko",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ NUM=1,
+ ConB=1,
+ 
+ B0="0.2*sin(t*0.4)^3+0.2*cos(t*0.311)^3",
+ B1="0.4*cos(t*0.15+sin(t*1.4))",
+
+ C0="2*Pi*s-1",
+ 
+ X0="0.3*sin(t*2+c0)+B0",
+ Y0="0.3*cos(t*2+cos(c0))+B1",
+ 
+ Vers=100
+ name="DT - Snake",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ NUM=1,
+ Stps=28,
+ Aspc=1,
+ LWdt="2+15*mag(s)",
+ 
+ B0="0.6*sin(t*0.2) - 0.3",
+ B1="sin(t*0.2)",
+
+B2="3*(1+0.5*sin(t*0.2))",
+B3="20*sin(t*0.1)",
+
+ X0="0.8*sin(s*B2- B3 ) + B1",
+ Y0="0.6*s + B0",
+ 
+ Vers=100
+ name="DT - ZoomPlanet",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ NUM=1,
+ Aspc=1,
+ ConB=1,
+ Stps=42,
+ LWdt="50*(B0+0.2)^8",
+ Pen="1",
+ 
+ //A1=left/right, B0=time elapsed:0-1, B1=posX, B2=posY, B3=size
+ A0="t",
+ A1="sgn(rnd(2)-1)",
+ B0="(t - A0)/(END_TIME-A0)",
+ B1="-1*A1+A1*4.5*sin(B0)",
+ B2="0.6-0.8*B0",
+ B3="0.3*B0+50*clip(0.02*0.01*(3*B0)^12)",
+ 
+ C0="cos( 2*s*PI )",
+ C1="sin( 2*s*PI )",
+ 
+ X0="B1+B3 * c0",
+ Y0="B2+B3 * c1",
+ X1="B1+B3*0.667 * c0",
+ Y1="B2+B3 * c1",
+ X2="B1+B3*0.433 * c0",
+ Y2="B2+B3 * c1",
+ X3="B1+B3*0.167 * c0",
+ Y3="B2+B3 * c1",
+ 
+ X4="B1+B3 * c0",
+ Y4="B2+B3*0.1 * c1",
+ X5="B1+B3*0.933 * c0",
+ Y5="B2+B3*0.1 * c1 + B3*0.3",
+ X6="B1+B3*0.933 * c0",
+ Y6="B2+B3*0.1 * c1 - B3*0.3",
+ X7="B1+B3*0.767 * c0",
+ Y7="B2+B3*0.1 * c1 + B3*0.633",
+ X8="B1+B3*0.767 * c0",
+ Y8="B2+B3*0.1 * c1 - B3*0.633",
+ X9="B1+B3*0.433 * c0",
+ Y9="B2+B3*0.05 * c1 + B3*0.9",
+ X10="B1+B3*0.433 * c0",
+ Y10="B2+B3*0.05 * c1 - B3*0.9",
+ 
+ Vers=100
+ name="Dancing String",
+/*                             */
+/*                             */
+/*  Dancing String             */
+/*                             */
+/* By Thomas Geier             */
+/*  E-mail: ziggystar@gmx.de  	*/
+
+
+Aspc= 1 ,
+
+A0="0.1",	//nothing
+A1="0.7",	//size
+A2="1 + rnd( 2.5 )", // line width
+
+B0=".5 * t",  // time scale
+
+X0="A1*cos(s*6.28*(1.3+sin(B0*0.414)))*sqrt(0.2*sin(s*3.8+B0*1.435)^2+cos(s*6.28+B0*1.2754)^2)",
+Y0="A1*sin(s*6.28*(1.3+sin(B0*0.628)))*sqrt(sin(s*6.28+B0*1.643)^2+0.2*cos(s*6.28+B0)^2)",
+
+
+Stps="300",
+
+LWdt="A2",
+
+ConB=1,
+
+
+Vers=100
+name="Darren Bird",
+/*Darren Bird (by Darren Izzard, zysyshelp@yahoo.com)
+	- waveshape for G-Force.
+
+  A stylized bird flies around.
+	(a variation on Darren RScanner in fact.)
+*/
+
+Aspc=1,
+
+A0="1.0+rnd(1.0)",	//flaprate
+A1="0.2+rnd(0.4)",	//flight speed
+A2="0.2+rnd(0.5)",	//flapsize
+A3="0.2+rnd(0.5)",	//flight circle size
+
+B0="sin(sin(t*a0)*a2)",
+B1="cos(sin(t*a0)*a2)",
+B2="cos(t*a1)*a3",
+B3="sin(t*a1)*a3",
+
+C0="mag(s)*0.25",
+C1="c0*b1-s*b0",
+C2="c0*b0+s*b1",
+C3="c1*(3.2*s*s-2.2*s)*0.7+b3",
+
+X0="b2+c2",
+Y0="c3",
+
+X1="b2-c2",
+Y1="c3",
+
+X2="b2-0.1+0.2*s",
+Y2="b3+c0*1.6-0.1",
+
+LWdt="2",
+
+Pen="1",
+
+Stps=0,
+
+ConB=1,
+
+Vers=100
+name="Dot Grid",
+
+
+Aspc=0,
+
+Stps="324",
+
+// Only ever make one instance
+NUM="1",
+
+A0="trnc( sqrt( NUM_S_STEPS ) )",
+
+// Choose a random 2D vector (we'll make this the grid velocity)
+A1="rnd( 2 * PI )",
+A2="( .4 + rnd( .9 ) ) * cos( a1 )",
+A3="( .4 + rnd( .9 ) ) * sin( a1 )",
+
+Pen="1 - .9 * (sin( .6 * t ))^15",
+
+B0="wrap(a2 * t)",
+B1="wrap(a3 * t)",
+
+C0=" 2 * (       (s * NUM_S_STEPS) % a0   + b0 ) / a0 - 1",
+C1=" 2 * ( trnc( (s * NUM_S_STEPS) / a0 ) + b1 ) / a0 - 1",
+
+
+X0=" c0",
+Y0=" c1",
+
+
+ConB=0,
+
+Vers=100name="Explosion I",
+/*
+
+Explosion I
+
+By Thomas Geier
+
+ziggystar@gmx.de
+
+*/
+
+NUM="1",
+
+Stps="40 + rnd(100)",
+
+
+Aspc=1,
+
+A0="rnd( 1000 )",			// Used as a unique seed scale
+A1="t", // Start time
+A2=".06",				//g
+A3="6 + rnd( 5 )", // Max particle size
+
+B0="t-A1",		//time from start (ie, time elapsed)
+B1="seed( A0 * (1+ID) )",
+B2="rnd( .6 ) - .3",
+
+X0="B0*( rnd( .5 ) - .25 + B2 )",
+Y0="B0*( rnd( .5 ) + .2 ) - A2*sqr(B0) - .8",
+
+
+LWdt="1 + A3 * s",
+
+ConB=0,
+
+Vers=100name="Explosion II",
+/*
+
+Explosion II
+
+By Thomas Geier
+
+ziggystar@gmx.de
+
+*/
+
+NUM="1 + rnd( 3.5 )",
+
+Stps="30 + rnd( 90 )",
+
+
+Aspc=1,
+
+A0="rnd( 10000 )",			// used as a unique seed scale
+A1="t", // time of start
+A2=".09",				//g
+A3="6 + rnd( 5 )", // Max particle size
+
+B0="seed( A0 * (1+ID) )",
+B1="rnd( 1.8 ) - .9", // x start cord
+B2="rnd(.8 )", // y start cord
+
+
+B3="t-A1",		//time from start
+B4=".4 + rnd( 1.5 )",  // Dispersion factor
+
+X0="B1 + B3*B4*( rnd(.4)-.25 )",
+Y0="B2 + B3*B4*( rnd(.4)-.15 )- A2*sqr( B3 )",
+
+
+LWdt="1 + A3 * s",
+
+ConB=0,
+
+Vers=100name="Falling Orbs",
+
+
+Aspc=0,
+
+Stps="25",
+
+
+NUM="1",
+
+A0="t",   // Record start time
+
+A1=".3 + rnd( .6 )",  // The greater this is, the larger the speed
+
+
+B0="1.5 - a1 * (t - a0)",
+
+
+
+Pen=".95",
+
+
+
+X0="2 * s - 1",
+Y0="b0",
+
+LWdt="( 12 * mag( s ) ) ^ 1.9",
+
+ConB=0,
+
+Vers=100name="Lizy's Starry Night",
+/* Lizy's Starry Night
+By Jeff Osborn (jo009j@mail.rochester.edu)
+
+Inspired by my love, Lizy.  One of her favorite paintings is Van Gogh's "Starry Night".  She loves it.  So, I decided to design this config for her.  In my darkest hours, she is there; my star in the night.  My soul.  She can be reached at lizysstarynight@hotmail.com, and she'd love to hear from you.  I love her :)
+I stole some code from Thomas Geier (ziggystar@gmx.de).
+*/
+
+//  Way to go on a cool config!     -Andy O 
+
+
+/* Years of C++ and PERL programming have left my brain twisted and broken.  And, now I have this strange compulsion to comment everything :-P */
+
+/* Just a general note about configs; Look at which statements take quotes and which don't.  The ones which do can have any combination of variables (provided they are available to that statement), commands, and anything else.  The ones which don't can only take numbers.  Thems the breaks :-/  
+Also, the most confusing thing about learning to write configs is the s variable.  Take some time to play with it; its hard to explain what it does.  Basicly, it controls animation...take a look, its a bit tricky.  */
+
+// 3-7 stars
+NUM="3 + rnd( 3.99 )",
+
+/* Increase this to increase the resolution of the stars.  This controls how many "points" G-Force has to calculate and draw (and connect with lines, too..we'll get to that later)  too few and the stars begin to look boxy and weird. */
+Stps="140",
+
+/* We set Aspc to 1 so that G-Force uses a 1:1 ratio for the coordinate plane.  If we set this to 0, G-Force will stretch the plane so that the corners are always -1, 1, 1, -1 clockwise from the top left.  IF we did this, the stars would be all sqished of the window isn't exactly square.  So, we set it to 1. */
+Aspc=1, 
+
+/* Now that we've set the environment, we need to set the variables.  The A variables a global for the whole config, and are calculated once when the config begins.  WOOHOO! */
+A0="rnd( 100 ) + t",
+A1="2 * sgn( sin( t ) )",  // Choose the direction and speed the stars rotate 
+
+// This is how we retive unchanging rnd() values for each ID (ie, for each star)
+B0="seed( ( ID + 1 ) * a0 )", 
+
+// Position for the star.
+B1="rnd(3) - 1.5",      // X
+B2="rnd(.95)",          // Y  (pseudo-horizon)
+
+// A random size for each star
+B3="rnd(0.11) + 0.14",
+
+// Some temp vars (that depend only on time)
+B4=".1 * sin(t*.1)",
+B5="a1 * t ",         // The star's rotary position
+
+// A temp var (that depends on s)
+C0="B3 * ( sqr( s ) + B4 )",
+
+
+/* Draw each star.  I stole this code from Thomas Geier, but I did some heavy tweaking :-)  */
+X0="C0 * cos( s*40 + B5 ) + B1",
+Y0="C0 * sin( s*40 + B5 ) + B2",
+
+
+
+/* This controls how many pixels G-Force uses to draw the lines.  Four is about right; five is okay as well, but anything above that and it begins to look silly.  Anything below, and it looks skimpy. */
+LWdt="4",
+
+/* ConB stands for ConnectedBins, and it controls whether or not G-Force connects the dots it draws.  Set it to 0 and you get just dots.  Set it to 1 and it draws lines inbetween them.  */
+ConB=1,
+
+/* This has to be the version the config was designed for, times 100.  :-P */
+Vers=100name="Metors",
+
+
+Aspc=0,
+
+Stps="1",
+
+
+NUM="4 + rnd( 8 ) + rnd( 18 )",
+
+A0="t",               // Record start time
+
+A1=".3 + rnd( .8 )",  // The greater this is, the more comet speed will vary
+A2=".1 + rnd( .3 )",  // The base/floor/min speed of the comets
+A3="1 + rnd( 5 )",    // Larger means particles are more distributed in time
+
+
+B0="seed( ID * a0 )", // Seed the particle thread
+B1="rnd( 2 * PI )",   // Pick comet direction
+
+// B2: How far done are we? (+ = begin, - = end)
+B2="( a2 + rnd( a1 ) )  * ( rnd( a3 ) + a0 - t ) + 1.3", 
+
+
+B3="rnd( 2 ) - 1",    // Comet head, x' (perp cord sys)
+
+
+Pen=".9",
+
+
+
+X0="b3 * cos( b1 ) - b2 * sin( b1 )",
+Y0="b3 * sin( b1 ) + b2 * cos( b1 )",
+
+A4="3 + rnd( 7.1 )",  // Random sized comets
+LWdt="a4",
+
+ConB=0,
+
+Vers=100name="Miri's Ball",
+/* Miri's Ball, by Jeff Osborn (jo009j@mail.rochester.edu)
+This is a ball-shaped object spinning around in "3D".  Of course, real 3D isn't possible on a 2D screen :-P  Plus, G-Force doesn't deal with 3D.  But anyhow.  I wrote it for my bestest friend Miriam, who is indescribably cool.  This is for her, so that everyone can marvel at least PART of her panis :-P */
+
+/* This took a lot of hacking around and tweaking, so explaining it is a bit tough.  Change some of the parameters and see what happens...  Maybe you can improve upon it :-P  I put basic comments in, but I don't want to bloat this config up with un-needed confusing comments which noone would understand :-P  The bulk of it is that I used sin() and cos() a lot because they vary from -1 to 1; they are good for spinning.  I just used them to simulate spinning in three dimensions :-P  */
+
+NUM="rnd(5) + 8", /* The number of circles (actually pairs of circles..because the sphere has two circles of any given radius the same distance from the center, I saved some CPU by drawing them at once) which will make up the ball.  This varies from 8 to 13  */
+
+Stps="NUM + (NUM - ID)", // Each circle has a different amount of dots so it looks cooler.  :-P
+
+Aspc=1,
+
+A0="rnd(0.3) + 0.1", // Random initial radius
+A1="rnd(.9)", //This is used to calcluate the path the entire ball travels
+A2="rnd(.9)", //So is this
+
+B0="t * A1", /* This helps make the circles spin..the dots, that is.  The dots spin _along_ the cirlce; this has nothing to do with the psuedo-3D motion  */
+
+B1="sin(t * A1)", //The path of the entire ball
+B2="sin(t * A2)", //Same
+B3="ID / NUM", //The unique ID of each pair of circles.
+
+
+
+
+B4="B3 * A0 * sin(.8 * t)",
+B5="B3 * A0 * cos(.8 * t)",
+
+B6="(A0 - (A0 * B3)) * cos(.8 * t)",  // radius in Y, after calculations and spinning
+B7="(A0 - (A0 * B3)) * sin(.8 * t)",  // radius in X, after calculations and spinning
+
+C0="B7 * cos( s * 6.2831853 + B0 ) + B1",
+C1="B6 * sin( s * 6.2831853 + B0 ) + B2",
+
+X0="( C0 + B5 ) * .54",
+Y0="( C1 + B4 ) * .84",
+
+X1="( C0 - B5 ) * .54",
+Y1="( C1 - B4 ) * .84",
+
+ConB=0,
+LWdt="1",
+
+Vers=100
+name="Moon & Sun",
+/* Moon and Sun---
+makoto_i@hf.rim.or.jp
+*/
+
+Aspc=1,
+
+A0="2*(rnd(1)+.7)*PI/3",
+A1="2*PI",
+A2="1/trnc(2+rnd(2))",
+
+C0="sin(t/8)+sin(t)",
+C1="cos(t/8)+sin(t)",
+C2="mag(s)*(-.4)+.3",
+C3="sin(A0*s+t)*A2+.3333*C1",
+C4="cos(A0*s+t)*A2+.3333*C0",
+C5="C2*cos(A1*s)",
+C6="C2*sin(A1*s)",
+
+X0="C3",
+Y0="C4",
+X1="-C3",
+Y1="-C4",
+X2="C5",
+Y2="C6",
+
+LWdt="10*(mag(s)+.5)",
+
+Pen="1",
+
+Stps=18,
+
+ConB=0,
+
+Vers=100name="Orbiting Rods",
+
+
+
+Stps=2,
+
+
+
+
+Aspc=1,
+
+A0=".3 + rnd( .5 )",   // orbit radius
+A1="- .1 - rnd( .4 )", // orbit rotation rate
+A2=".08 * ( 1 + rnd( 3 ) )",   // segment length
+A3=".5 + rnd( 2.9 )",  // rod rotation rate
+
+// 2 to 6 rods
+NUM="2 + rnd( 4.1 )",
+
+B0="a1 * t + 2 * PI * ( ID / NUM )",  // theta from (0,0)
+B1="a3 * t",   // theta from center of rod
+C0="a2 * ( s - .5 ) * cos( b1 ) + a0",  //  x'
+C1="a2 * ( s - .5 ) * sin( b1 )",  // y'
+
+
+
+X0="C0 * cos( B0 ) - C1 * sin( B0 )",
+Y0="C1 * cos( B0 ) + C0 * sin( B0 )",
+
+
+
+
+ConB=1,
+
+Vers=100name="Pair",
+/*                                                     */
+/* Pair   v1.0                                         */
+/*   Satellite Lovers                                  */
+/*                                                     */
+/* By Jay Mc Bride                                     */
+/*  E-mail: jasonmcbride@mac.com  J;-)Â~               */
+
+
+Aspc= 1 ,
+
+NUM=" 1 ",
+
+ A0=" cos( .3 + rnd( .6 ) ) ",  // orbit radius
+ A1=" sin( .5 + rnd( .4 ) ) ",  // orbit radius
+ A2=" cos( .1 + rnd( .8 ) ) ",  // orbit radius
+ A3=" sin( .2 + rnd( .7 ) ) ",  // orbit radius
+ A4=" cos( .6 + rnd( .3 ) ) ",  // orbit radius
+
+ B0=" -1.2 * t + 1 ",           // theta from (0,0)
+ B1=" .3 * t ",                  // theta from center of rod
+
+ B2=" -.55 * t ",               // theta from (0,0)
+
+
+ C0=" .7 * ( s - .1 ) * cos( b1 ) + a0 ",  //  x'
+ C1=" .7 * ( s - .1 ) * sin( b1 ) + a0 ",  // y'
+
+ C2="C0 * mag( .7 * s ) * .7",
+
+X0=" C0 * cos( B0 ) - C1 * sin( B0 ) ",
+Y0=" C1 * sin( B0 ) + C2 * cos( B0 ) ",
+
+X1=" -( C0 * sin( B2 ) - C1 * cos( B2 ) ) ",
+Y1=" -( C1 * cos( B2 ) + C2 * sin( B2 ) ) ",
+
+
+Stps="100",
+
+ConB=1,
+
+
+Vers=100
+name="Pearl",
+/*
+
+Pearl
+
+By Thomas Geier
+
+ziggystar@gmx.de
+
+*/
+
+NUM="20+rnd(40)",
+
+Stps=17,
+
+
+Aspc=0,
+
+A0="t",			//should be clear
+A1="END_TIME-t",	//the same
+A2="3+rnd(3)",		//The Radius of the rings(Width)
+
+B0="-1+ID*2/NUM",	//Base X
+
+B1="sin(ID/NUM*6.28+t)*A2*sin((t-A0)/A1*3.14)",			//Radius
+
+B2=".1 * B1",
+B3=".03 * B1",
+
+X0="sin(s*6.28)*B2",
+Y0="B0+cos(s*6.28)*B3",
+
+Pen="1",
+
+
+LWdt="abs(B1/A2*7)",
+
+ConB=0,
+
+Vers=100
+name="Pollock Dots",
+/* Particles for G-Force                      */
+/* ------------------------------------------ */
+/* Pollock Dots    by Christian Lupp, Germany */
+/*                                            */   
+/*                 c.lupp@chilli-lab.com      */   
+/* ------------------------------------------ */
+
+Aspc=0,                        // When Aspc is 0, G-Force will "stretch" a 
+                                // coordinates to fit a rectangular frame.
+
+Stps=9,                      // The number of dots within one line (-> steps).
+
+
+NUM="2",																	   		// The number of dotlines.
+
+
+// ****************** A-Variables are proceeded by the start of the effect.
+
+A0="t",   																				// Record start time.
+
+A1="1.6",                    // The greater this is, the larger the speed (x-axis)
+A2="0.3",                    // The greater this is, the larger the speed (y-axis)
+A3="5 + rnd( 4 )",          // Choose a random dot size        
+
+// ****************** B-Variables are proceeded by the start of the frame.
+
+B0="1.5 - a1 * (t - a0)",  // b0 is used for the speed of the animation.
+
+B1="sin(b0) / 4",         // Function for the behavior within the x-axis.
+
+B2="cos( 1.3 * sin(a2 * (t - a0)) + .3 )",
+                              // Function for the behavior within the y-axis.
+
+
+// ****************** Variables are proceeded for every step and every ID.
+
+Pen="1", 																	// The color of the dots.
+
+
+X0="(2 * s - 1) + (b1 * ((-1) ^ ID))",
+                              // ((-1) ^ ID)) is used to switch the sign of b1 for
+                              // the second dotline: 
+                              //            ID = 0 -> X0=(2*s-1)+b1
+                              //            ID = 1 -> X0=(2*s-1)-b1
+
+Y0="b2 * ((-1) ^ ID) + (0.04 * ((-1) ^ ID))",
+                              // Here the term is also used to switch the sign.
+
+LWdt="a3",
+
+ConB=0,																						// We want to have dots, so no line should be drawn
+																														// between the steps.
+
+Vers=100                     // This should always equal the version of G-Force the 
+                              // colormap is written for (times one hundred).
+
+name="Prophesy_SC",
+NUM="4 + rnd( 10 )",
+
+Stps=15,
+
+Aspc=1,
+
+A0=".7 + rnd( .4 )",  // max orbit radius
+A1=".2 + rnd( .5 )",  // speed
+A2="( .07 + rnd(.1) )/ a0",
+
+
+B0="a1 * t + 2 * PI * (ID / NUM)",
+
+C0="b0 + a2 * s",
+C0="a0 * sin( b0 + a2 * s )",
+C1="a0 * cos( b0 + a2 * s )",
+
+
+X0="c1",
+Y0="c0",
+
+X1="c0 * .8",
+Y1="c1 * .8",
+
+X2="c1 * .6",
+Y2="c0 * .6",
+
+X3="c0 * .4",
+Y3="c1 * .4",
+
+X4="c1 * .2",
+Y4="c0 * .2",
+
+
+Pen="1",
+
+ConB=1,
+
+Vers=100name="Protozoan Lovers",
+/* Protozoan Lovers, by Jeff Osborn (jo009j@mail.rochester.edu) 
+This is another example of just hacking around.  I had an idea (which I still have to impliment... :-P), and on my way to creating it I made something else which looked cool.  I started refining that, and came up with this :-)  It reminds me of one celled organisms dancing around under a microscpe, so I called it "Protozoan Lovers". */
+
+/* Two line sections are drawn, using ID to offset each one.  Each one of the two sections belongs to a different protozoa.  The protozoa move along sin(t), and then along another sin(t)...so, a sin() curve along a sin() curve.  Thats how it moves "randomly".
+*/
+
+NUM="rnd(2.5) + 1",
+
+Stps="rnd(3) + 9", // The number of sections...always between 9 and 12
+
+Aspc=0,
+
+A0="t",
+
+
+B0="seed( a0 * ( ID / NUM + 5.5 ) )",
+
+//These decide the path for the protozoa
+B1="rnd(0.8) + 0.2",
+B2="rnd(0.8) + 0.2",
+
+C0=".8 * t - s / 2",
+
+
+X0="(sin(C0 * B1)) * 0.90 + sin(C0 * 5) * 0.075",
+Y0="(cos(C0 * B2)) * 0.90 + cos(C0 * 6) * 0.075",
+
+
+ConB=0,
+
+//This gives the first section (the "head) a bigger dot than the rest, and on down the line.
+LWdt="9 - ( s * 4)", 
+
+Pen="1.2 - s", //The tail is darker.  Looks cooooool!
+
+Vers=100name="Raining Oscilliscopes",
+
+
+Aspc=0,
+
+Stps="40",
+
+
+NUM="2 + rnd( 12 ) + rnd( 12 )",
+
+A0="t",    // Record start time
+
+A1=".3",                 // The accelleration constant
+A2=".03 * ( 1 + rnd( 4 ) )", // The width of each scope
+A3="rnd( 7 )",           // Time offset variance
+A4="1.1 * a2",           // Magnitude scale
+
+B0="seed( ID * a0 )",    // Seed the particle thread
+B1="-.5 + rnd( 1.5 )",   // Pick starting y
+B2="rnd( 2 - a2 ) - 1",  // Pick starting x
+B3="rnd( a3 ) + 3",      // Pick time offset
+
+// B4: The base y of the scope
+B4="b1 - a1 * sqr( pos( t - a0 - b3 ) )", 
+
+
+Pen=".9",
+
+
+X0="b2 + s * a2",
+Y0="b4 + a4 * mag( .7 * s ) * sin( s * 3.14159 )",
+
+
+
+LWdt="1",
+
+ConB=1,
+
+Vers=100name="Robox",
+/*
+
+Robox
+By Thomas Geier
+
+ziggystar@gmx.de
+
+*/
+
+NUM="2+rnd(6)",
+
+Stps="30",
+
+
+Aspc=1,
+
+A0="t",			//should be clear
+A1="END_TIME-t",	//the same
+A2=".2",
+A4=".03 + rnd(.6)",		//rotation speed
+
+A3="2 * PI/NUM",
+
+B0="cos(t*A4+A3*ID)*.8",
+B1="sin(t*A4+A3*ID)*.8",		
+
+C0="A2 * ( .5+0.3*mag(s) )",
+C1="(s-.5)*A2",
+
+X0="B0+c1",
+Y0="B1+c0",
+
+X1="B0+c1",
+Y1="B1-c0",
+
+X2="B0-c0",
+Y2="B1+c1",
+
+X3="B0+c0",
+Y3="B1+c1",
+
+
+Pen="1-mag(s)",
+
+
+LWdt="1",
+
+ConB=0,
+
+Vers=100name="Snakes",
+/*
+
+Snakes
+By Thomas Geier
+
+ziggystar@gmx.de
+
+Snakes come out of the center
+*/
+
+NUM="5+rnd(10)",
+
+Stps=50,
+
+
+Aspc=1,
+
+A0="t",			//should be clear
+A1="END_TIME-t",	//the same
+
+C0="seed(A0*ID)",
+C1="rnd(2)-1",		//x Position
+C2="rnd(.3)+.2",		//length
+C3="rnd(1)",		//Offset until appearance
+C4="rnd(3.141)",		//movement offset
+
+C5="2*(t-A0)/A1-C3-s*C2",
+
+C6="( C1+0.14*sin(18*C5/C2+t*8+C4)*C2 ) * 3.141",	//theta
+C7="pos(C5)*2",				//r
+
+X0="cos(C6)*C7",
+Y0="sin(C6)*C7",
+
+Pen=".6",
+
+
+LWdt="(10*C2*(1-s)+1)*(C7+0.3)",
+
+ConB=1,
+
+Vers=100name="Solala",
+/*
+
+Solala
+
+By Thomas Geier
+
+ziggystar@gmx.de
+
+*/
+
+NUM="1",
+
+Stps="2 + rnd( 50 )",
+
+
+Aspc=0,
+
+A0="t",			//should be clear
+A1="END_TIME-t",	//the same
+
+A3="",	 // reserved
+A4="2 + rnd( 7 )",  // rnd pulse rate
+A5=".2 + rnd( .6 )", // rnd rotate rate
+
+B0=".97 * sin(A4*(t-A0)/A1)",
+
+
+X0="sin(A5*t+ s * 6.2831853 )*B0",
+Y0="cos(A5*t+ s * 6.2831853 )*B0",
+
+
+A2="4 + rnd( 5 )",	 // rnd dot size
+LWdt="A2",
+
+ConB=0,
+
+Vers=100name="Sparkling Table Water",
+/*
+
+Sparkling Table Water
+By Thomas Geier
+
+ziggystar@gmx.de
+
+
+*/
+
+NUM="15",
+
+Stps=15,
+
+
+Aspc=1,
+
+A0="t",			//should be clear
+A1="END_TIME-t",	//the same
+
+B0="sin((t-A0)/A1*3.14)*.4",	//Y
+B1="sin((t-A0)/A1*3.14*4)*.4",
+B2="B0-ID/NUM",	//Y
+
+B3="ID/NUM*6.28",
+
+B4="cos(B3)*B0",
+B5="sin(B3)*B0",
+
+X0="b4+cos(s*6.28+t*.5)*B1",
+Y0="b5+sin(s*6.28+t*.5)*B1",
+
+
+Pen="1",
+
+
+LWdt="B0*8+1",
+
+ConB=0,
+
+Vers=100name="Spinners",
+/*
+     This file documents how a particle config works.  You should be famialiar with the info presented in the waveshape "Rotating Corridor" and should be famialiar with what's presented in the G-Force documentation.  "Pollock Dots" and "Lizy's Staryy Night" are also documented.  A "particle" config is a config that draws text (see "Example Text"), draws an image (see "Example Image"), or draws lines and shapes (this config) on top of whatever waveshape is active.
+
+   There's 4 differences between a particle and a waveshape.  Other than these 4 things, all the documentation from "Rotating Corridor" applies.  Particles are difficult to learn, so the best way is to glance at these 4 differences, then study the particle, ten glance back at the 4 differences until things start to make sense.
+1)  One or more particles appear randomly while only one waveshape appears at any given time.  The PPrb parameter in your G-Force preferences file determines the probability one (or more) particles appear.  Once per second, G-Force evaluates PPrb and if a random number from 0 to 1 is less than PPrb, a new particle is started (PPrb is the probabilty a particle will be started).
+2)  Each particle has an additional parameter called NUM, and it's evaluated once, before the particle starts.  When G-Force decides that it's going to start a given particle, it runs NUM copies of that particle (NUM is how many instances or "threads" that are made).  Every frame, for each instance/thread, every the paramater except the A-vars are reevaluated.    
+3)  You have access to a variable called "ID".  It's a number from 0 to NUM-1 that identifies the copy/instance.  For example, if NUM="5", then the B, C, X, Y, Pen, and LWdt expressions would be evaluated 5 different times per frame.  Each of those 5 times, ID would be either 0, 1, 2, 3, or 4.
+4)  You have access to a variable called "END_TIME".  It's the system time (the same units as "t") when the particle will expire.  For example, ( END_TIME - t ) is how many seconds remain until the particle expires.
+
+     The description of the 'NUM' parameter describes why you can just move items from your WaveShapes folder to your particles folder to make them particles.  This particle makes 2 to 6 orbiting arc segments that slowly revolve around (0,0). 
+
+*/
+
+
+
+/*  2 to 6 sub arcs is fine.  rnd() will return a non-integer, but that doesn't matter since NUM will chop off any non-integer part.  Remember that whatever NUM ends up being here will be the range of ID (used later).   If you omit this parameter from a config in the particle folder, it's assumed to be "1".  This allows you to simply drop waveshapes into your particles folder to make them appear as particles do.  */
+NUM="2 + rnd( 4.5 )",
+
+/*  We're only making small arc segments so a dozen or two lines is plenty to make each arc segment look round */
+Stps=15,
+
+
+//  This will cause the orbits to be elliptical (vs. circular, depending on the current aspect ratio of the window)
+Aspc=0,
+
+/*  The A variables are the same for each arc instance. 
+A0 is the orbit size/radius
+A1 is the orbit speed
+A2 is how big each arc segment will be */
+A0=".4 + rnd( .5 )",
+A1=".15 + rnd( .4 )",
+A2="( .03 + rnd( .07 ) ) / a0",
+
+
+/*  Here we assume we're processing sub arc number ID.  Since we know it steps from 0 to NUM-1, 
+[2 * PI * ( ID / NUM )] expresses the angle of subarc ID.  The [a1*t] term just causes the angle of subarc ID to slowly move through time.  We make this a B variable because all the stuff in quotes is constant for any given frame (ie, only depends on time). */ 
+B0="a1 * t + 2 * PI * ( ID / NUM )",
+
+/*  We set up B0 to express the angle of the startpoint of subarc ID at time t.  The [a2*s] term adds to B0 so that a subarc is traced as s goes from 0 to 1.   In the end, C0 is an angle for a given time and a given value of s.  We make this a C variable because we need to use it multiple times in the X and Y expressions (and want to avoid redundant computation) and because it contains s.*/ 
+C0="b0 + a2 * s",
+
+
+// We set up a0 to be our radius, so just draw the subarc, baby!
+X0="a0 * cos( C0 )",
+Y0="a0 * sin( C0 )",
+
+
+/* 'PDur' is how many seconds the particle stays around until it's no longer drawn (ie, when it expires).  G-Force normally uses the pref 'PDur' to decide how many seconds the particle will exist (PDur is evaluated for each particle when the particle starts and that's how many seconds until particle expires).  If for some reason you wanted to override that duration and set your own, you'd define 'PDur' in your particle file and assign it an expression that you wanted (ex, "30", "1", "rnd( 200 )").  For example, if this particle got ugly after 4 seconds, we'd include the line PDur="3.5" to override whatever is in G-Force's 'PDur' parameter.  However, this particle has no such limitations, so we omit the 'PDur' parameter from this particle.  */
+
+// See "Rotating Corridor"
+ConB=1,
+
+Vers=100name="Spinning Cube",
+/*
+Spinning Cube
+
+the sequel to Spinning Tetraeder
+
+This config was created by Thomas Geier (ziggystar@gmx.de), who made the programming
+
+and Aaron Pinsker, who had the idea for this.
+
+It shows a spinning cube
+Feel free to change some parameters, but include this header please
+*/
+
+
+
+Aspc= "1" ,	//We want the tetraeder to look like one
+
+A0=".8",		//This is the size of the cube
+A1="1 + rnd( 5 )",  // Cube line width
+A2="clip( .6 + rnd( 1 ) )", // Cube intensity
+
+/*
+
+These are the x,y(screen) coordinates of the already rotated points
+The formulae have been created using matrix multiplication
+
+If one wants to change the rotation speed:
+The cube only rotates around the x and y axis!
+
+X="-.5*cos(t*vy)-.5*sin(t*vy)
+Y=".5*cos(t*vx)-sin(t*vx)*(-.5*cos(t*vy)+.5*sin(t*vy))
+
+You'll have to insert variables in these positons (use very low values, due to a multiplication with t! 0.0001 or so).
+Eg. insert A1, where the vy is located in the above functions in every of the following lines, to change the speed of rotation around the y axis. (Of course you'll first have to set A1 above!) Same with vx for rotation around x axis
+
+*/
+
+
+B0="sin( .4 * t )",
+B1="cos( .4 * t )",
+
+B2=".5*B1-.5*B0",					//P2
+B3=".5*B1-B0*(-.5*B1-.5*B0)",				
+
+B4=".5*B1+.5*B0",					//P3
+B5=".5*B1-B0*(.5*B1-.5*B0)",
+
+B6="-.5*B1+.5*B0",					//P4
+B7=".5*B1-B0*(.5*B1+.5*B0)",
+
+B8="-.5*B1-.5*B0",					//P5
+B9="-.5*B1-B0*(-.5*B1+.5*B0)",
+
+B10=".5*B1-.5*B0",					//P6
+B11="-.5*B1-B0*(-.5*B1-.5*B0)",				
+
+B12=".5*B1+.5*B0",					//P7
+B13="-.5*B1-B0*(.5*B1-.5*B0)",				
+
+B14="-.5*B1+.5*B0",				//P8
+B15="-.5*B1-B0*(.5*B1+.5*B0)",				
+
+B17="-.5*B1-.5*B0",					//P1
+B18=".5*B1-B0*(-.5*B1+.5*B0)",				
+
+
+
+B16="1 ",
+
+
+
+//These are two switches, I use to draw lines from point a to point b
+//Only one of these is 1, while the other is 0, depending on  s
+
+C0="pos(sgn(.5-s))*A0*B16",
+C1="pos(sgn(-.5+s))*A0*B16",
+
+
+//And the following lines draw the lines
+
+X0="C0*B17+C1*B2",		//P1-P2	(The line connecting these points)
+Y0="C0*B18+C1*B3",
+
+X1="C0*B2+C1*B4",		//P2-P3	(The line connecting these points)
+Y1="C0*B3+C1*B5",
+
+X2="C0*B4+C1*B6",		//P3-P4	(The line connecting these points)
+Y2="C0*B5+C1*B7",
+
+X3="C0*B6+C1*B17",		//P4-P1	(The line connecting these points)
+Y3="C0*B7+C1*B18",
+
+X4="C0*B8+C1*B17",		//P5-P1	(The line connecting these points)
+Y4="C0*B9+C1*B18",
+
+X5="C0*B10+C1*B2",		//P6-P2	(The line connecting these points)
+Y5="C0*B11+C1*B3",
+
+X6="C0*B12+C1*B4",		//P7-P3	(The line connecting these points)
+Y6="C0*B13+C1*B5",
+
+X7="C0*B14+C1*B6",		//P8-P4	(The line connecting these points)
+Y7="C0*B15+C1*B7",
+
+X8="C0*B8+C1*B10",		//P5-P6	(The line connecting these points)
+Y8="C0*B9+C1*B11",
+
+X9="C0*B10+C1*B12",		//P6-P7	(The line connecting these points)
+Y9="C0*B11+C1*B13",
+
+X10="C0*B12+C1*B14",		//P7-P8	(The line connecting these points)
+Y10="C0*B13+C1*B15",
+
+X11="C0*B14+C1*B8",		//P8-P5	(The line connecting these points)
+Y11="C0*B15+C1*B9",
+
+
+Pen="a2",
+
+Stps="2",	//We only need two steps for starting and ending point of each drawn line
+
+LWdt="a1",	//The line width (I made changing. Looks good)
+
+ConB=1,		//Let G-Force draw the lines (connect the two points)
+
+
+Vers=100
+
+name="Spinning Plane",
+
+
+Aspc=1,
+
+Stps="121",
+
+/*
+
+A simple coordinate system:  
+Offset the XY plane by D and then rotate it alone its x'-axis by some a:
+[x]              x'
+[y]  =  y' cos a + z' sin a 
+[z]     z' cos a - y' sin a + D 
+
+Perspective transformation:
+scrn_x = k1 * x / ( k2 + z )
+sxrn_y = k1 * y / ( k2 + z )
+
+*/
+
+// Only ever make one instance
+NUM="1",
+
+
+//Pen="1 - .9 * (sin( .4 * t ))^15",
+Pen="1",
+
+
+A0="trnc( sqrt( NUM_S_STEPS ) )",
+
+// Let A1 be our "a", the angle difference from the camera view plane to the spinning plane.
+A1="sin( - 3.14 * .35 )",
+A2="cos( - 3.14 * .35 )",
+
+
+A5=".3 + rnd( .6 )",  // Choose a random grid rotation speed
+
+
+
+// Rotation angle for the grid
+B0="sin( t * a5 )",
+B1="cos( t * a5 )",
+
+A6="NUM_S_STEPS-1", // How many bins from 0 to 1
+
+// Let (C0, C1, 0) be (x', y', z')  (as s goes from 0 to 1, a grid is stepped out)
+C0=" 2 * (       (s * A6 + .005) % a0   ) / a0 - 1",   // x', x
+C1=" 2 * ( trnc( (s * A6) / a0 ) ) / a0 - 1",   // y'
+// z' is 0
+
+C2="c0 * b1 - c1 * b0",
+C3="c0 * b0 + c1 * b1",
+
+
+A3="2 + rnd( 2 )",            // This mixes up the perspective distortion
+A4="a3 * ( .4 + rnd( .5 ) )",   // This mixes up the total size
+
+C4="c3 * a2",       // y
+C5="a3 - c3 * a1",  // z
+
+// Now transform them to the camera's cord system
+X0=" a4 * c2 / c5",
+Y0=" a4 * c4 / c5",
+
+// Choose a random dot size
+A7="2 + rnd( 2.5 )",
+LWdt="a7",
+
+ConB=0,
+
+Vers=100name="Spinning Tetra",
+// By Andy O'Meara, based on Spinning plane
+
+Aspc=1,
+
+Stps="4",
+
+/*
+
+A simple coordinate system:  
+Offset the XY plane by D and then rotate it alone its x'-axis by some a:
+[x]              x'
+[y]  =  y' cos a + z' sin a 
+[z]     z' cos a - y' sin a + D 
+
+Perspective transformation:
+scrn_x = k1 * x / ( k2 + z )
+sxrn_y = k1 * y / ( k2 + z )
+
+*/
+
+
+
+NUM="1 + rnd( 7 )",
+
+
+Pen="1",
+
+
+
+// A1 is our "a", the angle from the camera view plane to the base plane of our obj
+A0="0",
+A1="sin( - 3.14 * .3 )",
+A2="cos( - 3.14 * .3 )",
+
+
+A5=".2 + rnd( .5 )",  // Choose a y'-axis rotation speed
+A7=".3 + rnd( .5 )",  // Choose a x'-axis rotation speed
+A8="cos( 109.471200377 * PI / 180 )",
+A6="sin( 109.471200377 * PI / 180 )",
+
+
+
+C0=" sqwv( 100 * ( s - .9999 ) )", 
+C1=" a6 * ( 1 - c0 ) * cos( s * 6.283185 )", // x', x
+C2=" a6 * ( 1 - c0 ) * sin( s * 6.283185 )", // y'
+C3=" - c0 - ( 1 - c0 ) * a8", // z' -- vertex 4 is at (0,0,1)
+// C1, C2, and C3 containt the tetra
+
+// First rotate around the y'-axis
+
+   B0="sin( t * a5 )",
+   B1="cos( t * a5 )",
+
+   C4="c3 * b1 - c1 * b0", // new x'
+   C5="c3 * b0 + c1 * b1", // new z'
+
+
+// Next rotate around x'-axis
+
+   B2="sin( t * a7 )",
+   B3="cos( t * a7 )",
+
+   C6="c2 * b3 - c5 * b2", // new y'
+   C7="c2 * b2 + c5 * b3", // new z'
+
+
+A3="10",         // This affects the perspective distortion
+A4="a3 * ( .3 + rnd( .6 ) )",   // This mixes up the total scale
+
+C8="c6 * a2 + c7 * a1",       // y
+C9="c7 * a2 - c6 * a1 + a3",  // z
+
+A9=".10 + rnd( .15 )",  // Random length of coincident verticies..
+
+B4="( 1 + a9 * ID ) * a4",
+
+// Now transform them to the camera's cord system
+X0="b4 * c4 / c9",
+Y0="b4 * c8 / c9",
+
+LWdt="13 - 2 * ID",
+
+ConB=0,
+
+Vers=100name="Spinning Tetraeder",
+
+/*
+Spinning Tetraeder
+
+This config was created by Thomas Geier (ziggystar@gmx.de), who made the programming and Aaron Pinsker, who had the idea for this.
+
+It shows a spinning tetraeder
+Yes, I know, it doesn't use the right perspective
+*/
+
+
+
+Aspc= "1" ,	//We want the tetraeder to look like one
+
+
+/*
+The following A0-A11 are the coordinations (vectors) of the four tetraeder corners
+Change these, and the tetraeder won't have even side lengths or won't be rotated around the center
+The coordinates of point 1 are (A0/A1/A2)
+*/
+
+A0="0",		 	//Point 1 x,y,z
+A1=".54",
+A2="0",
+
+A3="-.5",		//Point 2
+A4="-.28",
+A5="-.29",
+
+A6=".5",			//Point 3
+A7="-.28",
+A8="-.29",
+
+A9="0",	  	//Point4
+A10="-.28",
+A11=".58",
+
+//Wanna change the tetraeders size? Do this here:
+
+A12="1",			//The size
+
+
+/*
+The rotation speed for two axis, x and y. I thought this would be enough, because adding z rotation would make the terms longer and more difficult for me to calculate(I use pen and paper). If you need z rotation ask me.
+You can insert functions here. Eg. sin(t), although I don't know what will happen, since it will be multiplicated with time
+*/
+
+B0="0.001*( sin(t * .7 ) + 2 * cos( t * .4 ) )",		  	// Speed of rotation around x
+B1="0.001*cos(t*.5)",		// Speed of rotation around y
+
+
+//These are the x,y(screen) coordinates of the already rotated points
+//The formulae have been created using matrix multiplication
+
+B2="A0*cos(t*B0)+A2*sin(t*B0)",				//P1
+B3="A1*cos(t*B1)-sin(t*B1)*(A2*cos(B0*t)-A0*sin(B0*t))",				
+
+B4="A3*cos(t*B0)+A5*sin(t*B0)",				//P2
+B5="A4*cos(t*B1)-sin(t*B1)*(A5*cos(B0*t)-A3*sin(B0*t))",
+
+B6="A6*cos(t*B0)+A8*sin(t*B0)",				//P3
+B7="A7*cos(t*B1)-sin(t*B1)*(A8*cos(B0*t)-A6*sin(B0*t))",
+
+B8="A9*cos(t*B0)+A11*sin(t*B0)",				//P4
+B9="A10*cos(t*B1)-sin(t*B1)*(A11*cos(B0*t)-A9*sin(B0*t))",
+
+//These are two switches, I use to draw lines from point a to point b
+//Only one of these is 1, while the other is 0 for different s
+//I apply the size here also!
+//If you want the size to change during the script runs, replace A12 by functions. Eg. sin(t). 
+
+C0="pos(sgn(.5-s))*A12",
+C1="pos(sgn(-.5+s))*A12",
+
+
+//And the following lines draw the lines
+
+X0="C0*B2+C1*B4",		//P1-P2	(The line connecting these points)
+Y0="C0*B3+C1*B5",
+
+X1="C0*B2+C1*B6",		//P1-P3	(The line connecting these points)
+Y1="C0*B3+C1*B7",
+
+X2="C0*B2+C1*B8",		//P1-P4	(The line connecting these points)
+Y2="C0*B3+C1*B9",
+
+X3="C0*B4+C1*B6",		//P2-P3	(The line connecting these points)
+Y3="C0*B5+C1*B7",
+
+X4="C0*B4+C1*B8",		//P2-P4	(The line connecting these points)
+Y4="C0*B5+C1*B9",
+
+X5="C0*B6+C1*B8",		//P3-P4	(The line connecting these points)
+Y5="C0*B7+C1*B9",
+
+
+Pen="1",	//Only use one color
+
+Stps="2",	//We only need two steps for starting and ending point of each drawn line
+
+LWdt="1",	//The line width
+
+ConB=1,		//Let G-Force draw the lines (connect the two points)
+
+
+Vers=100
+name="Spiral",
+/*                                          */
+/* Spiral                                   */
+/*  Look at the Moon                        */
+/*                                          */
+/* By Thomas Geier                          */
+/*  E-mail: ziggystar@gmx.de                */
+
+
+Aspc= 1 ,
+
+A0="2 * PI * 15",
+
+B0="sgn(sin(t*.2))*t*10",
+B1=".2 * sin(t*.4)",
+
+
+C0="s*A0+B0",
+C1="s*s+B1",
+
+
+X0="cos(C0)*C1",
+Y0="sin(C0)*C1",
+
+Pen="1.1-(s^4)",
+
+Stps="500",
+
+LWdt="2",
+
+ConB=1,
+
+
+Vers=100
+name="Sprinkles",
+
+
+
+Stps="15 + rnd( 15 )",
+
+
+
+
+Aspc=1,
+
+
+
+// Only ever make one instance
+NUM="1",
+
+C0="rnd( .35 ) + rnd( .2 )",  // Random radius
+C1="rnd( 6.28 )", // Random angle
+
+X0="c0 * cos( c1 )",
+Y0="C0 * sin( c1 )",
+
+Pen=".89",
+
+// Just make dots
+ConB=0,
+
+// Dots that are 3x3 big
+LWdt="3",
+
+Vers=100name="Storm Beat",
+/*
+
+  This is an example config that shows how to use the BASS variable.   You should already be familiar with the example WaveShape "Rotating Corridor".  To see an example of how to use the frequency spectrum, see the WaveShape "Example Spectrum".
+
+*/
+
+
+// We want a circle, not an ellipse
+Aspc=1,
+
+
+/* Set the number of s steps.  We're just drawing a circle, so 100 is fine.  */
+Stps="3 + rnd( 10 )",
+
+// Choose a random dot width each time we run this config
+A0="3 + rnd( 10 )",
+
+/* The radius of the circle.  BASS returns a value that corresponds to the overall intensity and bass of the sound.  Here we use BASS to control the radius of a circle that sits in the middle of the screen.  */
+B0=".05 + .25 * BASS",
+
+
+// Scribe a dotted circle that slowly rotates
+C0=" 2 * PI * s - .3 * t",
+X0="B0 * cos( C0 )",
+Y0="B0 * sin( C0 )",
+
+// Go dim when the music level is low (note that Pen treats a value above 1 as 1)
+Pen="2 * BASS",
+
+
+// Zero means just make dots (don't connect with lines)
+ConB=0,
+
+LWdt="A0",
+
+Vers=100
+name="Suck Me In",
+/* Suck Me In, by Jeff Osborn (jo009j@mail.rochester.edu)
+This config began with me messing around with circles, and the "NUM" parameter.  Eventually I got something which looked pretty cool, and an idea began to take shape in my mind.  I scrapped what I had, and began from scratch.  Soon I had what I was looking for; the trouble was it looked like shit :-P  So I messed around with the "LWdt" and "Pen" parameters until it looked better.  When I looked at it then, it looked like it wanted to suck me into it.  So, I named it "Suck Me In".  Interesting, eh?"
+*/
+
+/* As always, I am commenting my code.  PErhaps someone can improve upon my idea, or maybe ppl just want to see how I did this.  Ehh, whatever.  I'm compulsive :-P */
+
+
+Stps="( 10 + rnd( 30 ) ) * 30", // This is enough steps to make the circles look good
+
+Aspc=1, /* A 1:1 aspect ratio.  Has I set this to 0 G-Force would have stretched what it was drawing so that the top right corner was (1,1) and the bottom left was (-1,-1).  Had it done this, the circles would have been squished into ellipses.  OH THE HORROR!!  */
+
+A0="rnd(0.4) + 0.1", /* The radius of the last circle.  The radii of the circles go from 0 to this value as they get farther away from the center */
+A1="rnd(4) + 3", //This controls the speed of the pulse.  
+A2="rnd(3) + 4", //This controls the intensity of the pulse.
+A3="rnd(1.1) + 0.2", //This is the range of movement in the X direction.
+A4="rnd(0.5) + 0.2", /*This is the range of movement in the Y direction.  I constricted its values because it looks more like its trying to suck you in if its Y movement is smaller.  */
+
+
+A5="NUM_S_STEPS / 30",  // How many circles we'll have
+
+A6="A5 * 2 * PI",
+
+A7=".3 + rnd( .9 )",    // How fast the whole enchalada revolves
+
+
+B0="cos( A7 * t ) * A3",
+B1="sin( A7 * t ) * A4",
+
+
+
+X0="A0 * s * cos( s * A6 )   + b0 * s",
+Y0="A0 * s * sin( s * A6 )   + b1 * s",
+
+ConB=1,
+LWdt="sin(ID / A1 + (t * A1)) * A2", //This creates the pulsing
+Pen="cos(s)", 
+
+Vers=100name="Tango Particles",
+
+Stps=20,
+
+
+
+
+Aspc=1,
+
+
+// Make getting 1,2,3, or 10-20 most likely
+NUM="trnc( 20 * (rnd(1))^9+1.99 )",
+
+// Record the start/load time
+A0="T", 
+A1="rnd( 4 ) + 2",  // mode
+A2=".6 + rnd( .3 )",  // r max
+A3=".1 + rnd( .3 )", // particle speed
+
+
+
+B0="2 * PI * ( ID / NUM )", // Phase offset
+
+C0="a3 * t - .08 * s",     // theta
+C1="a2 * sin( a1 * c0 )",    // r
+X0="c1 * cos( c0 + B0 )",
+Y0="c1 * sin( c0 + B0 )",
+
+
+
+
+ConB=1,
+
+Vers=100name="Tosser",
+//Created by Justin Swidler
+
+Aspc=1,
+Stps="121",
+NUM="1",
+Pen="a6",
+Pen="3",
+A0="trnc( sqrt( NUM_S_STEPS ) )",
+A1="sin( - 2.14 * .35 + wrap( END_TIME - t) )",
+A2="cos( - 2.14 * .35 + wrap( END_TIME - t) )",
+A4="8 * ( .4 + rnd( .7 ) )",   // Random size factor
+A5=".8 + rnd( .2 )",   // Random time scale
+A6=".85 + rnd( .2 )",  // Random pen intensity
+A7="NUM_S_STEPS-1", // How many bins from 0 to 1
+
+B0="sin( t * a5 )",
+B1="cos( t * a5 )",
+C0=" 2 * (        (s * a7+.005) % a0   ) / a0 - 1",
+C1=" 2 * ( trnc( (s * a7) /( a0) ) ) / a0 - 1",
+C2="c0 * a1 - c1 * b0",
+C3="c0 * b0 + c1 * b1",
+A3="2 + rnd( END_TIME + t^2 )", 
+          
+
+C4="a4 / ( 10 - c3 * a1 )",
+X0=" c2 * C4",
+Y0=" c3 * a2 * C4",
+
+
+// Choose a random dot size
+A8="2 + rnd( 2.2 )",
+LWdt="a8",
+
+ConB=0,
+
+Vers=100name="Tri-Cycling Dots",
+/* Particles for G-Force                      */
+/* ------------------------------------------ */
+/* Cycling Dots    by Christian Lupp, Germany */
+/*                                            */   
+/*                 c.lupp@chilli-lab.com      */   
+/* ------------------------------------------ */
+
+Aspc=0,                        // When Aspc is 0, G-Force will "stretch" a 
+                               // coordinates to fit a rectangular frame.
+
+Stps="11",                    // The number of dots within one line (-> steps).
+
+
+NUM="2",																	   		// The number of dotlines.
+
+// ****************** A-Variables are proceeded by the start of the effect.
+
+A0="t",   																				// Record start time.
+
+A1=".9",  																	  	// The greater this is, the larger the speed.
+
+
+// ****************** B-Variables are proceeded by the start of the frame.
+
+B0="1.5 - a1 * (t - a0)",     // b0 is used for the speed of the animation.
+
+B1="((-1) ^ ID) * sin(b0) / 8",											// Function for the behavior within the x-axis.
+
+B2="((-1) ^ ID) * cos(b0) / 8",           // Function for the behavior within the y-axis.
+
+                              // ((-1) ^ ID)) is used to switch the sign of b1 for
+                              // the second dotline: 
+                              //            ID = 0 -> X0=(2*s-1)+b1
+                              //            ID = 1 -> X0=(2*s-1)-b1
+
+
+// ****************** Variables are proceeded for every step and every ID.
+
+Pen="1", 																	// The color of the dots.
+
+C0="2 * s - 1",
+C1="C0 + b1",
+
+X0="C1",
+Y0="b2",                  // Here the term is also used to switch the sign.
+
+X1="C1 * .5",
+Y1="b2 * .5 + .5",
+
+X2="C1 * .5",
+Y2="b2 * .5 - .5",
+
+
+LWdt="72 * fft( s - ID * C1 ) + 3",
+                              //  ID = 0 -> fft( s )
+                              //  ID = 1 -> fft( 1 - s )
+																														// The diameter of the dots is processed out 
+																														// of the magnitude of the step.
+
+ConB=0,																						// We want to have dots, so no line should be drawn
+																														// between the steps.
+
+Vers=100                     // This should always equal the version of G-Force the 
+                             // colormap is written for (times one hundred).
+
+name="Warp Me Away",
+/*
+
+"Warp Me Away" by Andy O
+
+*/
+
+NUM="1",
+
+Stps="150 + rnd( 250 )",
+
+
+Aspc=0,
+
+A0="rnd( 1000 )",			
+A1=".02 + rnd( .2 )", // speed
+
+B0="seed(A0)",
+
+
+C0="4 * ( 1.01 - wrap( a1 * t + rnd( 100 ) ) )",  // Z distance of star
+C1="( rnd(2) - 1 ) / C0",		// X
+C2="( rnd(2) - 1 ) / C0",		// Y
+
+
+X0="C1",
+Y0="C2",
+
+Pen="1",
+
+// dist == sqrt( x^2 + y^2 + z^2 )
+LWdt="8 / ( sqrt( sqr( C1 ) + sqr( C2 ) + sqr( 2 * C0 ) ) + .5 )",
+
+ConB=0,
+
+Vers=100name="3D Cylinder",
+
+
+Aspc=1,
+
+
+/*
+
+A simple coordinate system:  
+Offset the XY plane by D and then rotate it alone its x'-axis by some a:
+[x]              x'
+[y]  =  y' cos a + z' sin a 
+[z]     z' cos a - y' sin a + D 
+
+Perspective transformation:
+scrn_x = k1 * x / ( k2 + z )
+sxrn_y = k1 * y / ( k2 + z )
+
+*/
+
+
+
+A0="0",
+
+// Let A1 be our "a", the angle difference from the camera view plane to the spinning plane.
+A1="sin( - 3.14 * .4 )",
+A2="cos( - 3.14 * .4 )",
+
+
+A5=".3 + rnd( .3 )",  // Choose a random rotation speed
+
+// Rotation angle for the grid
+B0="t * a5",
+
+
+// Let (C0, C1, mag(s)) be (x', y', z')
+C0="cos( 6.2831853 * s + B0 )",   // x'
+C1="sin( 6.2831853 * s + B0 )",   // y'
+C2=".5 * mag( s )",               // z'
+
+
+
+A3="2 + rnd( 2 )",            // This mixes up the perspective distortion
+A4="a3 * ( .7 + rnd( .3 ) )",   // This mixes up the total size
+
+C3="     c1 * a2 + c2 * a1",  // y
+C4="a3 + c2 * a2 - c3 * a1",  // z
+
+
+// Now transform them to the camera's cord system
+X0=" a4 * c0 / c4",
+Y0=" a4 * c3 / c4",
+
+// Beef up them lines!
+LWdt="2",
+
+
+ConB=1,
+
+Vers=100name="Big & Banded",
+
+
+
+X0="2 * s - 1",
+Y0=".9 * mag( s )",
+
+LWdt="2",
+
+Pen="( 8 * abs( mag( s ) ) ) ^ 1.5",
+
+ConB=1,
+
+Vers=100name="Caffene Junkie",
+Stps=151,
+
+Aspc=0,
+
+A0="rnd( 3 ) + 1",
+
+B0="t * 0.0003",
+
+C0="abs( mag( s ) ) * 0.85 + .05",
+C1="s * 43.766877 - b0",
+
+LWdt="A0",
+
+X0="c0 * cos( c1 )",
+Y0="c0 * sin( c1 )",
+
+ConB=3,
+
+Vers=100name="CrossBall",
+/*                                         */
+/* CrossBall                               */
+/*                                         */
+/*                                         */
+/* By Thomas Geier                         */
+/*  E-mail: ziggystar@gmx.de               */
+
+
+Aspc= 1 ,
+
+A0=".6",	 // rotation speed
+A1="0.9",	// size
+
+/* setting some of the following values (A2-4) to zero may result in a inproper displaying. (Don't know why)  */
+
+A2=".1*A0",		 // x-Rotation speed
+A3=".7*A0",		 // y-Rotation speed
+A4=".57*A0",		// z-Rotation speed
+
+/* 
+   I use a normal-vector to determine the position of each circle (the vector, that stands straight up on the circle plane).  The starting vector for circle 1 is (0/0/1).  Now rotate this vector around x, y, and z.
+*/
+
+B0="cos(t*A4)*sin(t*A3)+sin(t*A4)*sin(t*A2)*cos(t*A3)",		// x1 of the rotated vector (x1/x2/x3)
+B1="sin(t*A4)*sin(t*A3)-cos(t*A4)*sin(t*A2)*cos(t*A3)",		// x2
+
+B2="sqrt(1-sqrt(B0^2+B1^2))",					// width of the ellipse
+B3="atan(B1/B0)",					           	// angle for rotating the ellipse
+
+//(0/-1/0)
+
+
+B4="-sin(A4*t)*cos(A2*t)",
+B5="cos(A4*t)*cos(A2*t)",
+
+B6="sqrt(1-sqrt(B4^2+B5^2))",
+B7="atan(B5/B4)",
+
+//(1/0/0)
+
+
+B8="cos(A4*t)*cos(A3*t)-sin(A4*t)*sin(A2*t)*sin(A3*t)",
+B9="sin(A4*t)*cos(A3*t)+cos(A4*t)*sin(A2*t)*sin(A3*t)",
+
+B10="sqrt(1-sqrt(B8^2+B9^2))",
+B11="atan(B9/B8)",
+
+B12=".7 * BASS ",
+
+
+
+C0="sin(s*6.28)",
+C1="cos(s*6.28)",
+
+
+X0="A1*(C1*B2*cos(B3)-C0*sin(B3))",
+Y0="A1*(C0*cos(B3)+C1*B2*sin(B3))",
+
+
+X1="A1*(C1*B6*cos(B7)-C0*sin(B7))",
+Y1="A1*(C0*cos(B7)+C1*B6*sin(B7))",
+
+
+X2="A1*(C1*B10*cos(B11)-C0*sin(B11))",
+Y2="A1*(C0*cos(B11)+C1*B10*sin(B11))",
+
+
+X3="B12*(-B8+s*(2*B8))",
+Y3="B12*(-B9+s*(2*B9))",
+
+X4="B12*(-B0+s*(2*B0))",
+Y4="B12*(-B1+s*(2*B1))",
+
+X5="B12*(-B4+s*(2*B4))",
+Y5="B12*(-B5+s*(2*B5))",
+
+
+
+/*   Since the waveforms are smaller, we won't lose a noticeable quality by having less S-Steps (to save some CPU)  */
+Stps="50",
+
+ConB=1,
+
+
+Vers=100name="DT - Birds",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ ConB=1,
+ 
+ A0="t",
+ B0="clip((t - A0)/(t+10-A0))",
+ C0="1.4*(s-0.5)",
+ C1="2*mag(s)*sqr(C0)",
+ C2="(0.3+0.6*sin(t*1.5))*abs(atan(C0*4))",
+ 
+B1="0.3*sin(t*0.33)",
+B2="0.3*sin(t*0.351)",
+B3="0.3*sin(t*0.42)",
+
+B4="0.3*sin(t*0.43)",
+B5="0.3*sin(t*0.31+0.3)",
+B6="0.3*sin(t*0.352+0.5)",
+
+ 
+ X0="B0*C0+ b1",
+ Y0="B0*(0.5*C2+ b4 +C1)+0.3",
+ 
+ X1="0.8*B0*C0+ b2",
+ Y1="B0*(0.4*C2+ b5 +C1)+0.3",
+  
+ X2="0.6*B0*C0+ b3",
+ Y2="B0*(0.3*C2+ b6 +C1*0.7)+0.3",
+ 
+ Vers=100
+ name="DT - BorderThunder",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ ConB=1,
+ Pen="clip(mag(s)*8)",
+ 
+ C0="-1 + 8*(mag( s )+0.2)^3.5",
+ C1="2 * s - 1",
+ 
+ X0="c1",
+ Y0="c0",
+ X1="c1",
+ Y1="-c0",
+ X2="c0",
+ Y2="c1",
+ X3="-c0",
+ Y3="c1",
+ 
+ X4="c1",
+ Y4="c0+0.03",
+ X5="c1",
+ Y5="-c0-0.03",
+ X6="c0+0.03",
+ Y6="c1",
+ X7="-c0-0.03",
+ Y7="c1",
+ 
+ Vers=100
+ name="DT - Circle II",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ ConB=1,
+ B0=".2 + .4 * clip((0.2+0.7*abs(mag(0.1))+abs(mag(0.3))+abs(mag(0.5))+abs(mag(0.7))))",
+
+
+ C0="B0*(0.4+1.7*abs(mag(s)))",
+ 
+ X0="c0*sin( 6.2831853 * s )",
+ Y0="c0*cos( 6.2831853 * s )",
+ 
+ Vers=100
+ name="DT - Circle III",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ ConB=1,
+ Aspc=1,
+ 
+ B0="0.8*B0+(abs(mag(0.1))+abs(mag(0.3))+abs(mag(0.5))+abs(mag(0.7)))^2",
+
+ C0="0.95*clip(B0)*(0.6+1.5*sqr(mag(s)))",
+ 
+ X0="c0*sin(6.2831853*s)",
+ Y0="c0*cos(6.2831853*s)",
+ 
+ Vers=100
+ name="DT - Sine",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ ConB=1,
+ LWdt="1+5*mag(s)",
+ 
+ //bright=mag(s)?
+ A0="rnd(0.8)",
+ Pen="clip(abs(mag(0.1))+0.7+a0)",
+ 
+ //A1=speed, A2=frequency
+ A1="2*rnd(1)^2+0.5",
+ A2="rnd(1.5)+0.1",
+
+A3="0.9-clip(A2-2)*0.1",
+ 
+ C0="2 * s - 1 - .6 * mag(s)",
+ C1="a3*sin(C0*A2-A1*t)",
+ C2="2.4 * sqr( mag(s) )",
+
+ X0="c0",
+ Y0="c1 + C2",
+ X1="c0",
+ Y1="c1 - C2+0.05",
+ 
+ Vers=100
+ name="DT - SineDot",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ ConB=0,
+ LWdt="2+14*mag(s)",
+ Stps=68,
+ A0="rnd(0.8)",
+ Pen="clip(mag(0.1)+0.7+a0)",
+ 
+B0="0.97*sin(t*0.3)",
+B1="0.97*cos(t*0.1)",
+B2="0.7*sin(t*0.5)",
+
+B3="10*sin(t*0.03)",
+B4="14*sin(t*0.15)",
+B5="18*sin(t*0.3)",
+
+B6="4*sin(t*0.3)",
+
+C0="2 * s - 1",
+ 
+
+ 
+ X0="c0",
+ Y0="b0*sin( s*b3 + t*0.6 )",
+ X1="c0",
+ Y1="b1*sin( s*b4 - b6 )",
+ X2="c0",
+ Y2="b2*sin( s*b5 + t )",
+ //X3="c0",
+ //Y3="0.97*sin(t+sin(2*C0))",
+ 
+ Vers=100
+ name="DT - Spectrum",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ Stps=1,
+ ConB=1,
+ LWdt="5",
+ 
+ X0="-0.95",
+ Y0="s*mag(0.05)+0.3*sin(t*2+0)",
+ X1="-0.78",
+ Y1="s*mag(0.13)+0.3*sin(t*2+0.4)",
+ X2="-0.6",
+ Y2="s*mag(0.21)+0.3*sin(t*2+0.8)",
+ X3="-0.43",
+ Y3="s*mag(0.3)+0.3*sin(t*2+1.2)",
+ X4="-0.26",
+ Y4="s*mag(0.38)+0.3*sin(t*2+1.6)",
+ X5="-0.09",
+ Y5="s*mag(0.46)+0.3*sin(t*2+2)",
+ X6="0.09",
+ Y6="s*mag(0.54)+0.3*sin(t*2+2.4)",
+ X7="0.26",
+ Y7="s*mag(0.62)+0.3*sin(t*2+2.8)",
+ X8="0.43",
+ Y8="s*mag(0.7)+0.3*sin(t*2+3.2)",
+ X9="0.6",
+ Y9="s*mag(0.79)+0.3*sin(t*2+3.6)",
+ X10="0.78",
+ Y10="s*mag(0.87)+0.3*sin(t*2+4)",
+ X11="0.95",
+ Y11="s*mag(0.95)+0.3*sin(t*2+4.4)",
+ 
+ Vers=100
+ name="DT - Wild",
+  /* config for G-Force Winamp, SoundJam & Macast visual plugin
+         made by David Tryse TomteSkogen42@hotmail.com */
+ ConB=1,
+ 
+ C0="Pi*2*s-1",
+ C1="0.5+.4 * mag(s)",
+
+ X0="C1*cos(sin(C0)+t*0.5)",
+ Y0="C1*sin(cos(C0)+t)",
+ 
+ Vers=100
+ name="Dancing days",
+/*                            	     */
+/* Dancind Days	                   	*/
+/*                          		      */
+/*                                  */
+/* By Thomas Geier                  */
+/*  E-mail: ziggystar@gmx.de        */
+
+/*Some Waves rotate around the center. Speed, length and radius vary through the time.*/
+
+
+Aspc= 1 ,
+
+B0="0.0002*sin(t*0.2)",	//the velocities of the bows
+B1="0.0003*cos(t*0.5)",
+B2="0.0004*cos(t*0.05)",
+B3="0.0005*cos(t*0.3)",
+B4="0.0006*cos(t*0.2)",
+B5="0.0004*cos(t*0.1)",
+
+B6="sin(0.1*t)",	//the length
+B7="sin(0.1*t)",
+B8="sin(0.2*t)",
+B9="cos(0.6*t)",
+B10="cos(0.1*t)",
+B11="cos(0.08*t)",
+
+B12="cos(t*0.01)",		//the distance to the center
+B13="cos(t*0.02)",
+B14="cos(t*0.05)",
+B15="sin(t*0.07)",
+
+B16="wrap(t*B0)*6.28",
+B17="wrap(t*B1)*6.28",
+B18="wrap(t*B2)*6.28",
+B19="wrap(t*B3)*6.28",
+B20="wrap(t*B4)*6.28",
+B21="wrap(t*B5)*6.28",
+
+C0=".3 * mag( s )",
+
+
+X0="cos(b16 + s * B6)*(B12+c0)",
+Y0="sin(b16 + s * B6)*(0.3+c0)",
+
+X1="cos(b17 + s * B7)*(0.7+c0)",
+Y1="sin(b17 + s * B7)*(B13+c0)",
+
+X2="cos(b18 + s * B8)*(B14+c0)",
+Y2="sin(b18 + s * B8)*(B14+c0)",
+
+X3="cos(b19 + s * B9)*(B15+c0)",
+Y3="sin(b19 + s * B9)*(B15+c0)",
+
+X4="cos(b20 + s * B10)*(0.6+c0)",
+Y4="sin(b20 + s * B10)*(0.3+c0)",
+
+X5="cos(b21 + s * B11)*(0.4+c0)",
+Y5="sin(b21 + s * B11)*(0.7+c0)",
+
+/*  Since the waveforms are smaller, we won't lose a noticeable quality by having less S-Steps (to saving some CPU)  */
+Stps="150",
+
+ConB=1,
+
+
+Vers=100name="Darren DDoublehelix",
+/*Darren DDoublehelix (by Darren Izzard, zysyshelp@yahoo.com)
+	- waveshape for G-Force.
+
+  Two double-helix waveforms in an X move lengthways and rotate.
+*/
+
+Aspc=1,
+
+A0="0.2+0.3*rnd(1)",	//Z-plane rotation speed
+A1="0.2+4.0*rnd(1)",	//Y-plane rotation speed (well, phase-change-rate)
+A2="12.0+12.0*rnd(1)",	//density of spirals
+A3="0.1+0.3*rnd(1)",	//width of spirals
+
+B0="cos(t*a0)",
+B1="sin(t*a0)",
+B2="cos(t*a0+PI/2)",
+B3="sin(t*a0+PI/2)",
+
+C0="sin( (a2*s)+(a1*t) )",
+C1="s*4-2",
+C2="( c0 + abs( c0 ) * mag(s) * 2 )*a3",
+
+
+X0="c2*b0+c1*b1",
+Y0="c1*b0-c2*b1",
+
+X1="-c2*b0+c1*b1",
+Y1="c1*b0+c2*b1",
+
+X2="c2*b2+c1*b3",
+Y2="c1*b2-c2*b3",
+
+X3="-c2*b2+c1*b3",
+Y3="c1*b2+c2*b3",
+
+Pen="1",
+
+
+ConB=1,
+
+Vers=100name="Darren Doublehelix",
+/*Darren Doublehelix (by Darren Izzard, zysyshelp@yahoo.com)
+	- waveshape for G-Force.
+
+  A double-helix waveform moves lengthways and rotates.
+*/
+
+Aspc=1,
+
+A0="0.2+rnd(.3)",	//Z-plane rotation speed
+A1="0.2+rnd(4)",	//Y-plane rotation speed (well, phase-change-rate)
+A2="12.0+rnd(12)",	//density of spirals
+A3="0.1+rnd(.3)",	//width of spirals
+
+B0="cos(t*a0)",
+B1="sin(t*a0)",
+
+C0="sin( a2*s + a1*t )",
+C1="s*4-2",
+C2="( c0 + abs(c0) * mag(s) * 2 ) * a3",
+
+
+X0="c2*b0+c1*b1",
+Y0="c1*b0-c2*b1",
+
+X1="c1*b1-c2*b0",
+Y1="c1*b0+c2*b1",
+
+Pen="1",
+
+Stps=0,
+
+ConB=1,
+
+Vers=100name="Darren Quadhelix",
+/*Darren Quadhelix (by Darren Izzard, zysyshelp@yahoo.com)
+	- waveshape for G-Force.
+
+  A quadruple-helix waveform moves lengthways and rotates.
+*/
+
+Aspc=1,
+
+A0="0.01+rnd(.2)",	//Z-plane rotation speed
+A1="0.1+rnd(3)",	//Y-plane rotation speed (well, phase-change-rate)
+A2="12.0+12.0*rnd(1)",	//density of spirals
+A3="0.1+0.3*rnd(1)",	//width of spirals
+A4="6 + rnd( 30 )",  // wavelength of color band
+A5=".35 - rnd( .7 )",  // colorband speed
+
+B0="cos(t*a0)",
+B1="sin(t*a0)",
+
+C0="mag(s)*2.0",
+C1="(a2*s)+(a1*t)",
+C2="sin(c1)",
+C3="(c2+abs(c2)*c0)*a3",
+C4="s*4-2",
+C5="cos(c1)",
+C6="(c5+abs(c5)*c0)*a3",
+
+X0="c3*b0+c4*b1",
+Y0="c4*b0-c3*b1",
+
+X1="-c3*b0+c4*b1",
+Y1="c4*b0+c3*b1",
+
+X2="c6*b0+c4*b1",
+Y2="c4*b0-c6*b1",
+
+X3="-c6*b0+c4*b1",
+Y3="c4*b0+c6*b1",
+
+Pen="1-(sin(a4 * s + A5 * t))^4",
+
+Stps=0,
+
+ConB=1,
+
+Vers=100name="Darren Scanner",
+/*Darren Scanner (by Darren Izzard, zysyshelp@yahoo.com)
+	- waveshape for G-Force.
+
+  Two lines bounce back and forth about the origin, changing size.
+	(actually, I was aiming for an effect more line Darren RScanner, but
+	this version had an accidental bug in it which made it look pretty
+	good in its own right!)
+*/
+
+Aspc=1,
+
+A0="0.3+rnd(.6)",	//scanrate
+A1="0.2+rnd(0.4)",	//rotation rate
+
+B0="cos(t*a0)",
+B1="sin(t*a0)",
+B2="cos(t*a1)",
+B3="sin(t*a1)",
+
+C0="mag(s)*0.25",
+C1="s*1.5",
+C2="c0*b0+c1*b1",
+C3="c0*b1-b1*b0",
+
+X0="c2*b2+c3*b3",
+Y0="c2*b3-c3*b2",
+
+X1="c2*b2-c3*b3",
+Y1="c2*b3+c3*b2",
+
+Pen="1",
+
+Stps=0,
+
+ConB=1,
+
+Vers=100name="Darren Stairway",
+/*Darren Stairway (by Darren Izzard, zysyshelp@yahoo.com)
+	- waveshape for G-Force.
+
+  A pseudo-perspective stairway of 4 waveforms that bounce side-to-side and slowly rotate.
+*/
+
+Aspc=1,
+
+A0="0.5+0.45*rnd(1)",	//scale
+A1="a0*a0",
+A2="a0*a0*a0",
+A3="0.2+rnd(.5)",	//speed of bouncing
+A4="0.01+rnd(.25)",	//speed of rotation
+
+B0=".5 * ( 1 + sin( t*a3 ) )",
+B1="b0*(1-a0)",
+B2="b0*(1-a1)",
+B3="b0*(1-a2)",
+B4="sin(t*a4)",
+B5="cos(t*a4)",
+
+C0="mag(s)*0.3",
+C1="(b1+(s*a0))*2-1",
+C2="(b2+(s*a1))*2-1",
+C3="(b3+(s*a2))*2-1",
+C4="s*2-1",
+C5="c0-0.6",
+C6="c0*a0-0.2",
+C7="c0*a1+0.2",
+C8="c0*a2+0.6",
+
+X0="c4*b4+c5*b5",
+Y0="c5*b4-c4*b5",
+
+X1="c1*b4+c6*b5",
+Y1="c6*b4-c1*b5",
+
+X2="c2*b4+c7*b5",
+Y2="c7*b4-c2*b5",
+
+X3="c3*b4+c8*b5",
+Y3="c8*b4-c3*b5",
+
+Pen="1",
+
+Stps=0,
+
+ConB=1,
+
+Vers=100
+name="Ellipses",
+/*                            	        */
+/* Ellipse	                           	*/
+/*                          	         	*/
+/*                                     */
+/* By Thomas Geier                     */
+/*  E-mail: ziggystar@gmx.de           */
+//	Title: "Elipse II"
+
+
+
+
+Aspc=1,
+
+C0="sin( 6.283 * s )",
+C1="cos( 6.283 * s )",
+C2=".17 * mag( s )",
+
+B2="sin( t * .4 )",
+B3="cos( t * .4 )",
+
+X0="c1*( b3 + c2 * 1.5 )",
+Y0="c0*( b2 + c2 * 1.5 )",
+
+
+B0=".7 * sin( t * .4 )",
+B1=".7 * cos( t * .4 )",
+
+
+
+
+C3="c1*( .3 * b3 + c2 )",
+C4="c0*( .3 * b2 + c2 )",
+
+X1="c3+b1",
+Y1="c4+b0",
+
+X2="c3-b1",
+Y2="c4-b0",
+
+X3="c3-b0",
+Y3="c4+b1",
+
+X4="c3+b0",
+Y4="c4-b1",
+
+ConB=1,
+
+
+Vers=100name="Example Spectrum",
+
+
+/* This file is example config that shows how to access the frequency spectrum.  It's assumed you're already familar with how configs work in general, so be sure you've read the documentation and have studied the WaveShape config "Rotating Corridor".  */
+
+
+// Make the spectrum just touch the left and right edges
+Aspc=0,
+
+/* Set the number of s steps to the number of FFT bins we have (the number is steps is NUM_SAMPLE_STEPS by default and is set by the pref 'SNum').  Since Stps is how many steps G-Force takes s from 0 to 1 and we only have NUM_FFT_BINS values, only step NUM_FFT_BINS number of times. the pref 'FNum' sets NUM_FFT_BINS, telling G-Force how many bins wlll be in our freq spectrum. The prefs FSrt, FRge, and FSmo also control how the sprectum is processed.  */
+Stps="NUM_FFT_BINS",
+
+
+// Make a simple freq spectrum along the lower section of the window
+X0=" 2 * s - 1",
+Y0=" 1.5 * fft( s ) - .8",
+
+
+// Connect the dots with lines
+ConB=1,
+
+// Make the lines a little chubby
+LWdt="3",
+
+// Full intensity
+Pen="1",
+
+Vers=100
+name="Father and Daughters",
+// Father & Daughters by Demonseed
+// based on Simple Horizontal
+// Additon of 8 smaller waves and Simple Vertical plus the Big and Bended Attribute
+
+Aspc=1,
+
+
+C0=".4 * fft( s ) + .3",
+C1="(2 * s - 1) *.4 + .6",
+
+
+X1="C1",
+Y1="C0",
+
+X2="C1",
+Y2="C0 + .3",
+
+X3="- C1",
+Y3="C0",
+
+X4="- C1",
+Y4="C0 + .3",
+
+X5="- C1",
+Y5="- C0",
+
+X6="- C1",
+Y6="- C0 -.3",
+
+X7="C1",
+Y7="- C0",
+
+X0="C1",
+Y0="- C0 - .3",
+
+
+Stps="NUM_FFT_BINS",
+
+
+//Pen="( 8 * abs( mag( s ) ) ) ^ 1.5",
+
+ConB=1,
+
+Vers=100name="Five",
+/*                                                     */
+/* Five   v1.0                                         */
+/*   Satellite Lovers with kids                        */
+/*                                                     */
+/* By Jay Mc Bride                                     */
+/*  E-mail: jasonmcbride@mac.com  J;-)Â~               */
+
+
+Aspc= 1 ,
+
+ A0=" cos( .3 + rnd( .6 ) ) ",  // orbit radius
+ A1=" sin( .5 + rnd( .4 ) ) ",  // orbit radius
+ A2=" cos( .1 + rnd( .8 ) ) ",  // orbit radius
+ A3=" sin( .2 + rnd( .7 ) ) ",  // orbit radius
+ A4=" cos( .6 + rnd( .3 ) ) ",  // orbit radius
+
+ B0=" -1.0 * t ",               // theta from (0,0)
+ B1=" .3 * t ",                  // theta from center of rod
+
+ B2=" -.8 * t + 1.23213",        // theta from (0,0)
+ B3=" .3 * t ",                  // theta from center of rod
+
+ B4=" -1.3 * t ",                // theta from (0,0)
+ B5=" -1.1 * t + 4.45245  ",     // theta from (0,0)
+ B6=" -.63 * t + 2.13213  ",     // theta from (0,0)
+
+ B7=".7 * cos( b1 )",
+ B8=".7 * sin( b1 )",
+
+ C0=" b7 * ( s - .1 ) + a0 ",    //  x'
+ C1=" b8 * ( s - .1 ) + a0 ",    // y'
+
+ C2=" .7 * ( s - .1 ) * sin( b3 ) + a1 ",  //  x'
+ C3=" .7 * ( s - .1 ) * cos( b3 ) + a1 ",  // y'
+
+ C4=" b7 * ( s - .1 ) + a2 ",  //  x'
+ C5=" b8 * ( s - .1 ) + a2 ",  // y'
+
+ C6=" b7 * ( s - .1 ) + a3 ",  //  x'
+ C7=" b8 * ( s - .1 ) + a3 ",  // y'
+
+ C8=" b7 * ( s - .1 ) + a4 ",  //  x'
+ C9=" b8 * ( s - .1 ) + a4 ",  // y'
+
+ C10=".7 * mag( .7 * s )",
+
+X0=" C0 * cos( B0 ) - C1 * sin( B0 ) ",
+Y0=" C1 * sin( B0 ) + C0 * cos( B0 ) * c10 ",
+
+X1=" -( C0 * sin( B2 ) - C1 * cos( B2 ) ) ",
+Y1=" -( C1 * cos( B2 ) + C0 * sin( B2 ) * c10 ) ",
+
+X2=" -( C4 * sin( B4 ) - C5 * cos( B4 ) ) ",
+Y2=" -( C5 * cos( B4 ) + C4 * sin( B4 ) * c10 ) ",
+
+X3=" C6 * cos( B5 ) - C7 * sin( B5 ) ",
+Y3=" C7 * sin( B5 ) + C6 * cos( B5 ) * c10 ",
+
+X4=" -C8 * cos( B6 ) - C9 * sin( B6 ) ",
+Y4=" -C9 * sin( B6 ) + C8 * cos( B6 ) * c10 ",
+
+/*   Since the waveforms are smaller, we won't lose a noticeable quality by having less S-Steps (to saving some CPU)  */
+Stps="120",
+
+ConB=1,
+
+
+Vers=100name="Flower Power",
+
+
+
+
+A0="2 + trnc(.99 * rnd(4))", //  Generate random mode number
+A1="PI * ( 2 - A0 % 2 )", // A1 must be 1 when A0 is odd, and 2 when A0 is even
+A2=".2 + rnd( .2 )",  // speed
+A3=".65 + rnd( .22 )", // size
+
+C0="A1 * S",	// theta
+C1="a3 * cos( A0 * C0 ) + .18 * mag( s )", // r
+
+
+
+Aspc=1,
+
+X0="c1 * cos( c0 + a2 * t )",
+Y0="c1 * sin( c0 + a2 * t )",
+
+LWdt="2",
+
+
+
+
+
+
+ConB=0,
+
+Vers=100name="Heart of the Beast",
+
+Aspc=1,
+
+B0=".17 * sin( .5 * t )",
+
+C0="2 * s - 1",
+C1="b0 + mag( s ) * .75",
+
+
+X0="c1",
+Y0="c0",
+
+X1="- c1",
+Y1="c0",
+
+ConB=1,
+
+Vers=100name="Horizontal Corridor",
+
+
+Aspc=0,
+
+A0="10 + rnd( 40 )",
+
+C0=".4 + mag( s ) * .75",
+C1="2 * (s - .5)",
+
+A1=".4 + rnd( 1.2 )",  // phase shift of color
+
+Pen="( .5 + .5 * sin( s * a0 + A1 * t ) )",
+
+X0="c1",
+Y0="c0",
+
+X1="c1",
+Y1="-c0",
+
+LWdt="2",
+
+ConB=1,
+
+
+Vers=100name="Horzonal Sweep",
+
+Stps=-1,
+
+Aspc=0,
+
+C0="2 * (s - .5)",
+C1=".7 * sin( .5 * t ) + mag( s ) * .25",
+
+
+X0="c1",
+Y0="c0",
+
+X1="-c1",
+Y1="c0",
+
+ConB=1,
+
+Vers=100name="Hourglass",
+// Hourglass by Erik, aka HHunter.
+
+Stps=-1,
+ConB=0,
+Aspc=1,
+
+A0="2*PI",
+
+B0="t * .6",
+B1=".5 * cos( b0 )",
+B2=".5 * sin( b0 )",
+
+C0="s * a0",
+C1="mag(s) * .2 + .5",
+C2="s + .2",
+C3="cos( c0 )",
+C4="sin( c0 )",
+
+C5=".1 * mag(s)",
+
+X0="5 * C5 + .5 * C3 + B1",
+Y0=".5 * C4 + B2",
+
+X1="5 * C5 + .5 * C3 - B1",
+Y1=".5 * C4 - B2",
+
+X2="C5 + .12 * C3",
+Y2="C5 + .12 * C4",
+
+Vers=100name="Kaleidoscope",
+/* Kaleidoscope, by Jeff Osborn (jo009j@mail.rochester.edu) */
+/* This config just looks dope :-P  It was very easy to make as well.  I simply created a line from (0,0) to (0,1) which reacted to the music.  Then, I made corresponding lines allong each other axis starting from 0 and going in both directions (so each axis had 2 lines, each beginning at (0,0) and extending in an opposite direction).  When I had finished this, I did it again, making the line react in the opposite way to the music (IE, it moved in the other direction).  And then DAMN it looked cool!
+Try this config with the deltafield "Nowhere" and the colormap "Acid Gap".  Lordy! */
+
+
+Aspc=1, /* DOn't stretch the lines; if we set this to 0, the lines would be stretched.  This looks okay, but I like it better this way.  */
+
+/* We calculate these up here because they are used several times in the config.  We do this so we don't have to recalculate each time we use them.  Hoorah! */
+C0=".8 * mag(s)",
+
+X0="c0",
+Y0="s",
+
+X1="c0",
+Y1="-s",
+
+X2="s",
+Y2="c0",
+
+X3="-s",
+Y3="c0",
+
+X4="-C0",
+Y4="s",
+
+X5="-C0",
+Y5="-s",
+
+X6="s",
+Y6="-C0",
+
+X7="-s",
+Y7="-C0",
+
+LWdt="c0 * 23", //THey get thicker as the sound gets louder.  This looks cool ;-P
+
+ConB=0, // IT looks better as dots, so we don't connect the lines.
+
+Vers=100name="Magnum",
+
+Stps=-1,
+
+ConB=1,
+Aspc=1,
+
+
+A0="2*PI",
+
+B0="- t * 0.3",
+B1=".4 * cos( b0 )",
+B2=".4 * sin( b0 )",
+B3=".4 * cos( b0 - 2.094395102393195 )",
+B4=".4 * sin( b0 - 2.094395102393195 )",
+B5=".4 * cos( b0 + 2.094395102393195 )",
+B6=".4 * sin( b0 + 2.094395102393195 )",
+
+B7="BASS * 0.25 + .1",
+
+C0="B7 * sin( s * a0 )",
+C1="B7 * cos( s * a0 )",
+
+
+
+X0="c1 + b1",
+Y0="c0 + b2",
+
+X1="c1 + b3",
+Y1="c0 + b4",
+
+X2="c1 + b5",
+Y2="c0 + b6",
+
+
+X3="c1 - b1",
+Y3="c0 - b2",
+
+X4="c1 - b3",
+Y4="c0 - b4",
+
+X5="c1 - b5",
+Y5="c0 - b6",
+
+
+Stps="100",
+
+Vers=100name="Melt O Rama",
+/* Inspired by a visual plug-in called Melt-O-Rama for SoundJamMP...  With help from Thomas Geier's "Airport" (consider it a compliment).  Enjoy...
+
+-Andy Cabrera
+
+Modified for fft() - Andy O  */
+
+ConB=0,
+Aspc=0,
+
+
+A0="(.5+rnd(2))",
+
+
+
+C0="s^1.5",
+C1="fft(s)",
+
+
+X0="C0",
+Y0=".5",
+X1="C0",
+Y1="0",
+X2="C0",
+Y2="-.5",
+X3="-C0",
+Y3=".5",
+X4="-C0",
+Y4="0",
+X5="-C0",
+Y5="-.5",
+
+
+Pen="7 * C1 + .2",
+Stps="15",
+LWdt="75 * C1 + 3",
+
+
+Vers=100name="Mother and Daughters",
+
+Aspc=1,
+
+
+C0=".35 * mag(s)",
+C1=".4 * s",
+
+
+X0="2 * s - 1",
+Y0="1.5 * C0",
+
+X1="C1",
+Y1="C0 + .5",
+
+X2="- C1",
+Y2="C0 + .5",
+
+X3="C1 ",
+Y3="C0 - .5",
+
+X4="- C1",
+Y4="C0 - .5",
+
+
+ConB=1,
+
+Vers=100name="Moving",
+//Made by Justin Swidler
+//http://homepage.mac.com/whitecap for more configs
+
+Aspc=0,
+
+Stps=160,
+
+B0=".7 * sin( .3 * t )",
+
+C0="2 * (s - .3)",
+C1="b0 + mag( s ) * .25",
+
+
+
+Y1="c0 + .6",
+X1="c1 - 1.2",
+
+Y0="c0",
+X0="c1 - .6",
+
+Y2="c0 - .6",
+X2="c1",
+
+Y3="c0",
+X3="c1 + .6",
+
+Y4="c0 + .6",
+X4="c1 + 1.2",
+
+ConB=1,
+
+Vers=100name="NPTU Squared",
+// "NPTU Squared" by Andy
+
+Aspc=1,
+
+
+A0=".4 + rnd( .6 )",     // radius
+A1=".4 * a0", // mag scale factor
+
+B0="cos( t * 0.18 )",
+B1="sin( t * 0.18 )",
+
+
+C0="a1 * mag( s ) + a0",
+C1="2 * a0 * ( s - .5 )",
+
+Stps="100",
+
+
+X0="  b0 * c1 + b1 * c0",
+Y0="- b0 * c0 + b1 * c1",
+
+X1="  b0 * c1 - b1 * c0",
+Y1="  b0 * c0 + b1 * c1",
+
+Y2="- b0 * c1 - b1 * c0",
+X2="- b0 * c0 + b1 * c1",
+
+Y3="- b0 * c1 + b1 * c0",
+X3="  b0 * c0 + b1 * c1",
+
+
+
+ConB=1,
+
+LWdt="1",
+
+
+Vers=100name="Null",
+// "Null" by Andy
+
+B0="cos( t * 0.3 )",
+B1="sin( t * 0.3 )",
+
+B2="t * 0.3",
+
+// For line...
+C0="sin( s * PI ) * mag( s ) * 0.3",
+C1="2 * s - 1",
+
+// For circ...
+C2="mag( s ) * 0.35 + .5",  // radius
+C3="s * PI",		// angle
+
+
+Aspc=1,
+
+// Line...
+X0=" - b0 * c1 - b1 * c0",
+Y0="   b0 * c0 - b1 * c1",
+
+// Circ 1/2...
+X1="c2 * cos( b2 + c3 )",
+Y1="c2 * sin( b2 + c3 )",
+
+
+// Circ 2/2...
+X2="c2 * cos( b2 - c3 )",
+Y2="c2 * sin( b2 - c3 )",
+
+
+ConB=1,
+
+Vers=100name="Parkening Power",
+
+Aspc=0,
+
+A0="pos( rnd( .9 ) - .2 )",
+A1="rnd( .3 ) + .05",  // rnd 
+
+A2="4 + rnd( 10 )", // rnd pen size
+
+C0="1 - 2 * s",
+C1="A1 + A0 * sqr( C0 )",
+
+
+
+X0="C0",
+Y0="C1",
+
+
+X1="-C0",
+Y1="-C1",
+
+
+ConB=1,
+
+LWdt="A2",
+
+
+Pen="clip( 12 * fft( 1 - abs( ( s - .5 ) ) ) ) * ( 1 - sqrt( abs( C0 ) ) )",
+
+Stps="50",
+
+Vers=100name="Particle Pulse",
+Stps=51,
+
+Aspc=1,
+
+A0="rnd( 3 ) + 1",
+
+B0="t * 0.0003",
+
+C0="abs( mag( s ) ) * 0.85 + .05",
+C1="s * 43.766877 - b0",
+
+LWdt="A0",
+
+X0="c0 * cos( c1 )",
+Y0="c0 * sin( c1 )",
+
+ConB=0,
+
+Vers=100name="Quad-Circle",
+
+
+Aspc=0,
+
+Stps="100",
+
+
+
+C0="mag( s ) * 0.35 + .4",  // radius
+C1="sin( s * 1.57079632 )",
+C2="cos( s * 1.57079632 )",
+C3=".9 + .3 * mag( .7 * s )",
+
+
+X0="c3 * c2 - 1",
+Y0="c3 * c1 - 1",
+
+X1="c3 * c2 - 1",
+Y1="1 - c3 * c1",
+
+X2="1 - c3 * c2",
+Y2="1 - c3 * c1",
+
+X3="1 - c3 * c2",
+Y3="c3 * c1 - 1",
+
+ConB=1,
+LWdt="1",
+
+Vers=100name="Radar Sweep",
+
+
+
+A0=".4 + rnd( 1.3 )",  // Choose rand rotation rate
+
+
+B0="1.1 * cos( t * a0 )",
+B1="1.1 * sin( t * a0 )",
+
+
+C0="mag( s ) * 0.4 * s",
+
+
+
+Aspc=1,
+
+X0=" - b0 * s  - b1 * c0",
+Y0="   b0 * c0 - b1 * s",
+
+
+
+ConB=1,
+
+Vers=100name="Random Corridor",
+A0="rnd(  6.28318 )",
+
+A1="cos( a0 )",
+A2="sin( a0 )",
+
+C0="mag( s ) * 0.3 + .25",
+C1="2.5 * ( s - .5 )",
+
+X0="  a1 * c1 + a2 * c0",
+Y0="- a1 * c0 + a2 * c1",
+
+X1="  a1 * c1 - a2 * c0",
+Y1="  a1 * c0 + a2 * c1",
+
+
+ConB=1,
+
+
+Vers=100name="Rotating Arcs",
+
+Aspc=1,
+Stps=-1,
+
+A0=".5 + rnd( .2 )",  // radius
+A1="rnd( 1.3 ) + 1.4", // arc len
+
+
+
+C0="a0 + .25 * mag( s )", // radius
+C1=".3 * t + a1 * s",    // s angle
+
+
+X0=" c0 * cos( c1 )",
+Y0=" c0 * sin( c1 )",
+
+
+X1=" c0 * cos( c1 + 3.14159 )",
+Y1=" c0 * sin( c1 + 3.14159 )",
+
+ConB=0,
+
+Vers=100name="Rotating Bars",
+// Rotating Bars by Deft: s_inglis@hotmailcom
+
+Stps="30",
+
+C0="sin(t) * mag( s ) * .8",
+C1="cos(t) * mag( s ) * .8",
+
+X0=".5+c0",
+Y0=".5-c1",
+X1="-.5+c0",
+Y1="-.5-c1",
+
+X2=".5+c0",
+Y2="-.5+c1",
+X3="-.5+c0",
+Y3=".5+c1",
+
+X4="-2*c0",
+Y4="c1",
+X5="2*c0",
+Y5="c1",
+ 
+C2="sin( 2 * t ) * mag( s ) * .8",
+
+X6="c2",
+Y6="-c1",
+X7="c2",
+Y7="c1", 
+
+X8="-c1",
+Y8="c2",
+X9="c1",
+Y9="c2",
+
+ConB=1,
+
+Vers=100
+                                                                           name="Rotating Corridor",
+/* 
+       This file documents how a waveshape config works and gives some background instructions that apply to all types of "config" files.  A "config" file is any file like this for G-Force that contains textual commands (that we can edit) that G-Force interprets when it runs.  You can consider configs programs that run on G-Force.
+
+       This is a documented WhiteCap 'config' file designed to explain them in the hopes that you can make you own.  If you make your own configs and they turn out well, please send me them--I'll include what you send in a cool configs folder when i release the next version of G-Force.  Check out other config files to see how the various parameters can be used in different ways.  To make things easier, I put the stuff seen by G-Force in boldface type (ie. not the "comments" you're reading now).  There's two ways to make comments (that is, have text ignored by G-Force):  
+   1)  "//" tells WhiteCap to ignore whatever text follows on that line, 
+   2)  Text enclosed within "/*" and "* /" is also ignored (like this big block of text you're reading now)
+       In a config file, if you see something is quotes or just a number with an "=" in front of it, it's matched up to the 3 or 4 letter parameter name on its left.   If you see something in quotes, it's called an expression and you can do all the things described below as well as use various other global values (A, B, C, D vars, dt, st, t, and mag()--all explained later).  When you see a parameter not in quotes, it means that you can only put an numerical value there (ex, 4, -55, 4343--nothing but digits and a leading dash if it's negative).  Also, be sure you don't forget key things like commas and quotes that signify where data stops and starts.    Parameters are assumed to be 0 or "0" (depending on the type) if they are left out from a config file.  So as a general note about configs, look at which statements take quotes and which don't.  The ones which do can have any combination of variables (provided they are available to that statement), commands, and anything else.  The ones which don't can only take numbers. 
+        Many parameters in a WhiteCap config are 'expressions'.  Expressions are functions--they represent a single value that depends on a combonation of other numbers, variables, and functions.  "3*b", "3.141", "sqrt(t+7)", and "(s+t+2.7)^dt" are all examples of expressions.  The following functions are available (note all angles are in radians):  sin(x), cos(x), tan(x), atan(x), sqrt(x), log(x), exp(x), tan(x) and...
+pos(x)  == x if x >= 0 and 0 otherwise  
+abs(x)  == |x|
+sqr(x)  == x * x
+sgn(x)  == 1 if x >= 0 and -1 if x < 0
+rnd(x)  == a random real number from 0 to x
+clip(x) == 0 when x < 0, 1 when x > 1, and x when  0 <= x <= 1
+trnc(x) == x with everything right of the decimal point dropped
+flor(x) == the largest integer that's also less than x (ex, flor(3.2) == 3, flor(-2.7) == -3 )
+wrap(x) == x - flor( x )  (ex: wrap( .3 ) = .3, wrap( 4.12 ) = .12, wrap( - 2.7 ) = .3 )
+sqwv(x) == 1 if |x| <= 1.0 and 0 otherwise.
+trwv(x) == Triangle shape that passes thru (0,0), (1,1), (2,0) and repeats in both directions
+seed(x) seeds the random number generator based on the bits of x, returns x
+       An operator is a something that joins to numbers, like the + and - we're used to from grade school.  Operators are used to combine two values into a single value, and the operators available in WhiteCap are: +,-,*,/,%,^  ( "a % b" means "mod" or "the remainder when a is divided by b", and "a^b" means "a raised to the b power").  Traditional order of operations apply and you may freely use parentheses to control them.
+       On a final note, don't get discouraged if the math seems like a lot.  It's simply a matter of experience and it'll come much easier with just a little time--like riding a bike.  You may want to try using a graphing calculator to help see how a certain equation behaves.
+*/
+
+
+
+/* Coordinate Aspect: 
+ 1 forces the x:y scale to 1:1,
+ 0 warps the scale so that (-1,-1) is the bottom-left of the window and (1,1) is the top-right of the window.  In G-Force, the center of the screen/window is (0,0), the top-right corner is (1,1), the bottom-right corner is (1,-1), and so on.  When Aspc is set to 1, the x to y ratio is forced to 1:1 (making either the x or the y greater than 1 at the corners. */
+Aspc=1,
+
+/*  The "A" variables are evaluated only when a config is loaded/executed.  They're useful for setting random variables that will used for the duration of the waveshape (and will remain constant while the config is in use).  Here, we randomly calculate the rotational speed of our "corridor".  
+Variables avalable: t (the system time index in seconds), A[].  */
+A0="0.1 + rnd( 0.2 )",
+
+
+/*  This is how many steps G-Force will chop the interval [0,1] into when it steps 's' from 0 to 1.  In G-Force and WhiteCap, when you see 's' in an expression, it really means, "all the values from 0 to 1 separated by small intervals."  The 'Stps' parameter tells G-Force and WhiteCap how many steps to take from 0 to 1, so the larger 'Stps' is, the smaller the interval between each step of s.  Normally, you'll want to step s the same number of times as the of pieces of data you have because you want each step of s to correspond to one piece of data--taking more of less steps wouldn't make any sense.   Therefore, you'll normally want the number of s-steps to be equal to the resolution of the mag() function.  The mag() function takes a number from 0 to 1 and uses that number to return one of the sub-samples within in mag():  mag(0) returns the first sub-sample, mag(1) returns the last sub-sample, etc. Note that mag() is only made up of a finite number of sub-samples (ex, mag(.4) and mag(.40001) refer to the same data value).  You control how many sub-samples compose mag() via the 'SNum' in your preferences file and you can access that value using NUM_SAMPLE_BINS.   Similarly, you control the number of sub-samples in fft(), the frequency spectrum, via the 'FNum' pref and you can access it with NUM_FFT_BINS.  Because most G-Force configs use mag() (as opposed to fft()), when the 'Stps' parameter is either 0 or omitted from a config file, G-Force assumes:  Stps="NUM_SAMPLE_BINS".  Unless you have a specific reason to have a certain number of s steps, you'll want to let G-Force to step s the number of times there are sub-samples in mag().   For example, if you only use fft(), it only makes sense to step s exactly 'FNum' number of times, so you'd set Stps="NUM_FFT_BINS".  You're free to put whatever expression you like here, but note that you don't have access to any A-Vars here.  Finally, the 'Stps' expression is evaluated only once when a WaveShape loads and its value after is stored in NUM_S_STEPS.  */
+Stps="NUM_SAMPLE_BINS",
+
+
+/* The "B" expressions are evaluated at the start of a new frame.  They're useful for computing cpu-intensive values that the whole frame's waves(s) may have in common.  Here, we calculate some values that don't depend on what part of the wavesshape we're drawing.  We then use the "B vars" in expressions later on.  Note that the current sound sample is accessed using the mag() function, and its domain of is from 0 to 1.  
+Variables avalable: mag(), t, A[], B[]. */
+B0="cos( t * 0.2 )",
+B1="sin( t * 0.2 )",
+
+/* The "C" expressions are evaluated for each change in s (ie, as the waveshape is drawn). s varies from 0 to 1 and this interval is chopped into a preset number of steps, set by the pref 'SNum'.  C expressions are useful for computing values that are intensive to compute and used multiple times in the x and y expressions (and would be redundently computed if put in the x and y expressions).    The most confusing thing about learning to write configs is the s variable.  Take some time to play with it; its hard to explain what it does. 
+Variables avalable: s, mag(), t, A[], B[], and C[]. */
+C0="mag( s ) * 0.25 + .2",
+C1="2.1 * ( s - .5 )",
+
+
+/* The X and Y expressions define what's to be drawn.  For example, X="s+5*t" and Y="3*s" froms a straight path with a slope of 3 and travels rightward at 5 units per second.  G-Force lets you have more than one path and you separate them by the indexing each X and Y (ex, x1, y1, x2, y2, ..., x5, x6).   v1.0 allows up to X14 and Y14, 
+Variables avalable: s, mag(), t, A[], B[], and C[].  */
+
+X0="  b0 * c1 + b1 * c0",
+Y0="- b0 * c0 + b1 * c1",
+
+X1="  b0 * c1 - b1 * c0",
+Y1="  b0 * c0 + b1 * c1",
+
+/* When G-Force draws a waveshape, it draws in a certain color.  You specify this color here, by saying what value/intensity the pen will draw in, from 0 to 1 (the color your see will depend on whatever colormap is loaded).  If you omit this parameter, it's assumed to be 1.  Also, if Pen is evaluated and it's greater than 1, it's "clipped" at 1 (ie, the limit for Pen is 1).  See the WaveShape "Big & Banded" for an example of how the Pen parameter can be used.  */
+Pen="1",
+
+/*  This tells how many pixels thick to draw the lines (or dots if ConB is 0).  If you omit this parameter, G-Force will automatically set it to 1.  As an example, see how "A New Hope" uses the amplitude of the sample to so that the waveshape is thicker when the have is larger in amplitide.
+Variables avalable: s, mag(), t, A[], B[], C[].  */
+LWdt="1",
+
+
+// Set ConB to 0 if you want just dots  (ConB comes from connect bins)
+ConB=1,
+
+// This should always equal the version of G-Force they're written for (times one hundred)
+Vers=100name="Rotating X",
+
+
+B0="cos( t * (-0.3) )",
+B1="sin( t * (-0.3) )",
+
+
+C0="sin( s * PI ) * mag( s ) * 0.3",
+C1="2 * s - 1",
+
+
+
+Aspc=1,
+
+X0=" - b0 * c1 - b1 * c0",
+Y0="   b0 * c0 - b1 * c1",
+
+
+
+X1=" - b1 * c1 - b0 * c0",
+Y1=" - b1 * c0 + b0 * c1",
+
+ConB=0,
+
+Vers=100name="SOLs Vinyl",
+
+// Create by Brad Anderson for G-Force
+//e-mail: javalizard@mac.com
+//I was really bored one early early Saturday morning after a night of fun and wrote a
+//few waveshapes
+
+//Sound of Lights Record
+//looks like Vinyl, almost
+
+Aspc=1,
+
+A0="trnc( sqrt( NUM_S_STEPS ) )",
+
+// Let A1 be our "a", the angle difference from the camera view plane to the spinning plane.
+A1="sin( - 3.14 * .35 )",
+A2="cos( - 3.14 * .35 )",
+
+
+A5=".3 + rnd( .3 )",  // Choose a random grid rotation speed
+
+// Rotation angle for the grid
+B0="sin( t * a5 )",
+B1="cos( t * a5 )",
+
+// Let (C0, C1, 0) be (x', y', z')  (as s goes from 0 to 1, a grid is stepped out)
+C0=" 3 * (mag( s ) * 0.35 + .4) * cos(s * 6.28318530)",   // x', x
+C1=" 3 * (mag( s ) * 0.35 + .4) * sin(s * 6.28318530)",   // y'
+// z' is 0
+
+C2="c0 * b1 - c1 * b0",
+C3="c0 * b0 + c1 * b1",
+
+
+A3="2 + rnd( 2 )",              // This mixes up the perspective distortion
+A4="a3 * ( .4 + rnd( .5 ) )",   // This mixes up the total size
+
+C4="c3 * a2",       // y
+C5="a3 - c3 * a1",  // z
+
+C6="a3 - c3 * .95 * a1",
+C7="a3 - c3 * .9 * a1",
+C8="a3 - c3 * .85 * a1",
+C9="a3 - c3 * .8 * a1",
+
+// Now transform them to the camera's cord system
+X0=" a4 * c2 / c5",
+Y0=" a4 * c4 / c5",
+
+X1=" a4 * c2 * .95 / c6",
+Y1=" a4 * c4 * .95 / c6",
+
+X2=" a4 * c2 * .9 / c7",
+Y2=" a4 * c4 * .9 / c7",
+
+X3=" a4 * c2 * .85 / c8",
+Y3=" a4 * c4 * .85 / c8",
+
+ConB=0,
+
+Vers=100name="Simple Horizontal",
+
+
+
+X0="2 * s - 1",
+Y0=".8 * mag( s )",
+
+ConB=1,
+
+LWdt="2",
+
+Vers=100name="Simple Vertical",
+
+Aspc=1,
+
+X0=".8 * mag( s )",
+Y0="2 * s - 1",
+
+ConB=1,
+
+LWdt="2",
+
+Vers=100name="Spectagon",
+// by Erik Loyer & Andy O'Meara (erik@marrowmonkey.com)
+
+/*
+ Orignally by Erik, modified by Andy
+
+ Thanks, Andy, for creating G-Force and WhiteCap!
+
+ Please visit my experimental Shockwave site, The Lair of the Marrow Monkey, at www.marrowmonkey.com.
+
+*/
+
+Aspc=0,
+
+A0=".3",
+A1="10.0",
+A2="1 / A1",
+A3="A2 / A1",
+
+B0="",
+B1="",
+
+C0="cos(s * PI * 2 + .6 * t)",
+C1="sin(s * PI * 2 + .6 * t)",
+
+
+B2=".03 + A0 * fft( .05 )",
+X0="B2 * C0 - .8",
+Y0="B2 * C1",
+
+B3=".03 + A0 * fft( .10 )",
+X1="B3 * C0 - .6",
+Y1="B3 * C1",
+
+B4=".03 + A0 * fft( .15 )",
+X2="B4 * C0 - .4",
+Y2="B4 * C1",
+
+B5=".03 + A0 * fft( .20 )",
+X3="B5 * C0 - .2",
+Y3="B5 * C1",
+
+B6=".03 + A0 * fft( .25 )",
+X4="B6 * C0 - .01",
+Y4="B6 * C1",
+
+B7=".03 + A0 * fft( .30 )",
+X5="B7 * C0 + .2",
+Y5="B7 * C1",
+
+B8=".03 + A0 * fft( .35 )",
+X6="B8 * C0 + .4",
+Y6="B8 * C1",
+
+B9=".03 + A0 * fft( .40 )",
+X7="B9 * C0 + .6",
+Y7="B9 * C1",
+
+B10=".03 + A0 * fft( .45 )",
+X8="B10 * C0 + .8",
+Y8="B10 * C1",
+
+Stps="4 + rnd( 3.9 )",
+
+ConB=1,
+
+LWdt="2",
+
+Vers=100name="SpinIt",
+/* SpinIt                       */
+/*  By Jay jasonmcbride@mac.com, modified by Andy O'Meara */
+
+
+A0=".25 + rnd( .4 )",  // Choose a rotation rate
+
+
+B0="cos( a0 * t )",
+B1="sin( a0 * t )",
+
+
+C1="mag( s ) * 0.6 * c0",
+C0="2 * s - 1",
+
+
+Aspc=1,
+
+X0=" - b0 * c0 - b1 * c1",
+Y0="   b0 * c1 - b1 * c0",
+
+
+X1=" - b0 * c0 + b1 * c1",
+Y1="   b0 * c1 + b1 * c0",
+
+ConB=1,
+
+Vers=100name="The Dot Line",
+/* Waveshapes for G-Force                     */
+/* ------------------------------------------ */
+/* The Dot Line    by Christian Lupp, Germany */
+/*                                            */   
+/*                 c.lupp@chilli-lab.com      */   
+/* ------------------------------------------ */
+
+Aspc=0,                        // When Aspc is 0, G-Force will "stretch" a 
+                                // coordinates to fit a rectangular frame.
+
+Stps="9",                    // The number of dots within one line (-> steps).
+
+// ****************** A-Variables are proceeded by the start of the effect.
+
+A0="t",   																				// Record start time.
+
+A1="1.6",                    // The greater this is, the larger the speed (x-axis)
+A2="0.3",                    // The greater this is, the larger the speed (y-axis)
+
+
+// ****************** B-Variables are proceeded by the start of the frame.
+
+B0="1.5 - a1 * (t - a0)", // b0 is used for the speed of the animation.
+
+B1="sin(b0) / 4",         // Function for the behavior within the x-axis.
+
+B2="cos(a2 * (t - a0)) / 3)",
+                              // Function for the behavior within the y-axis.
+
+
+// ****************** Variables are proceeded for every step and every ID.
+
+Pen="( 1.9 * mag( s ) ) ^ 3.2 + 0.1", 
+                              // The color of the dots is depending on the 
+                              // manitude of s.
+
+X0="(2 * s - 1) + b1",    // Every step s is behaving like b1.
+
+Y0="0",                      // The dots are fixed in the middle of the screen.
+
+LWdt="( 17 * mag( s ) ) ^ 1.9",
+																														// The diameter of the dots is processed out 
+																														// of the magnitude of the step.
+
+ConB=0,																						// We want to have dots, so no line should be drawn
+																														// between the steps.
+
+Vers=100                     // This should always equal the version of G-Force the 
+                              // colormap is written for (times one hundred).
+name="The Eye",
+/*                                    */
+/* 	                                		*/
+/*   The Eye	                        	*/
+/*                                    */
+/* By Thomas Geier                    */
+/*  E-mail:  ziggystar@gmx.de         */
+
+
+Aspc= 1 ,
+
+A0=".3 + rnd( .4 )", // Choose sweep speed
+
+
+B0="- sin( a0 * t )",
+
+C0="sin( s * PI ) * b0 + mag(s) * 0.3",
+C1="2 * s - 1",
+
+X0="1.7 * c1",
+Y0="c0",
+
+X1="c0",
+Y1="c1",
+
+X2="1.7 * c1",
+Y2="-c0",
+
+
+X3="-c0",
+Y3="c1",
+
+
+
+ConB=1,
+
+
+Vers=100name="Tri-Cycle",
+
+Stps=-1,
+
+ConB=1,
+Aspc=1,
+
+
+A0="2*PI",
+
+B0="t * 0.3",
+B1=".4 * cos( b0 )",
+B2=".4 * sin( b0 )",
+B3=".4 * cos( b0 - 2.094395102393195 )",
+B4=".4 * sin( b0 - 2.094395102393195 )",
+B5=".4 * cos( b0 + 2.094395102393195 )",
+B6=".4 * sin( b0 + 2.094395102393195 )",
+
+C0="mag( s ) * 0.15 + .2",
+C1="s * a0 + b0",
+
+
+
+X0="c0 * cos( c1 ) + b1",
+Y0="c0 * sin( c1 ) + b2",
+
+X1="c0 * cos( c1 ) + b3",
+Y1="c0 * sin( c1 ) + b4",
+
+X2="c0 * cos( c1 ) + b5",
+Y2="c0 * sin( c1 ) + b6",
+
+
+Vers=100name="Tri-Vertical",
+
+Aspc=0,
+
+
+C0=".4 * mag( s )",
+C1="2 * s - 1",
+
+X0="c0",
+Y0="c1",
+
+X1="1* c0 + .6",
+Y1="c1",
+
+X2="1 * c0 - .6",
+Y2="c1",
+
+ConB=1,
+
+Vers=100name="Up Like A Cup",
+
+
+C0="- sin( 6.2831853 * s )",
+C1=".4 * mag( s )",
+
+X0="2 * s - 1 - c0 * c1",
+Y0=".7 * cos( 6.2831853 * s ) + sqrt( 1 - sqr(c0) ) * c1",
+
+ConB=1,
+
+LWdt="2",
+
+
+Vers=100name="Vertical Corridor",
+
+ConB=1,
+Stps=-1,
+
+Aspc=0,
+
+C0=".35 + mag( s ) * .4",
+C1="2 * (s - .5)",
+
+
+X0="c0",
+Y0="c1",
+
+X1="-c0",
+Y1="c1",
+
+
+
+Vers=100name="Wave",
+/*  Wave                                    */
+/*                                          */
+/*  Look into the Sun                       */
+/*                                          */
+/* By Thomas Geier                          */
+/*  E-mail: ziggystar@gmx.de                */
+
+
+Aspc= 1 ,
+
+B0=".3 * sin( t )",
+
+
+C0=".2 + .4 * mag( s )",
+
+C1=".06 + cos(s*6.28)*c0",
+C2="b0 + sin(s*6.28)*c0",
+
+
+X0="3*s-1.5",
+Y0="(b0*sin(s*15*))+0.05*sin(s*100+t*8)",
+
+X1="C1",
+Y1=".5+C2",
+
+X2="C1",
+Y2="-.5+C2",
+
+Pen="(1+sin(s*10+t))/2",
+
+
+
+LWdt="2",
+
+ConB=1,
+
+
+Vers=100name="Zoomed Square",
+//Created by Justin Swidler
+//Code editted from Hortizontal Sweep and changed to add a vertical sweep as well.
+
+Stps=-1,
+
+Aspc=0,
+
+B0=".7 * sin( .5 * t )",
+
+C0="2 * s - 1",
+C1="b0 + mag( s ) * .25",
+
+
+X0="c1",
+Y0="c0",
+
+X1="-c1",
+Y1="c0",
+
+X2="c0",
+Y2="-c1",
+
+X3="-c0",
+Y3="c1",
+
+ConB=1,
+
+Vers=100         ~¥½™~ ~ÿÛÿÃçÿ~ lşşş|8  8|ş|8  8|8şş|8| 8|ş|8|   <<   ÿÿçÃÃçÿÿ  <fBBf<  ÿÃ™½½™Ãÿ }ÌÌÌx <fff<~ ?3?00pğà cccgæÀ ™Z<çç<Z™ €àøşøà€  >ş>  <~~< fffff f  ÛÛ{  >c8ll8Ìx     ~~~  <~~<ÿ <~  ~<   ş    0`ş`0     ÀÀÀş    $fÿf$    <~ÿÿ    ÿÿ~<            0xx00 0  lll      llşlşll  0|Àxø0   ÆÌ0fÆ  8l8vÜÌv  ``À      0```0  `00`   f<ÿ<f    00ü00        00`    ü          00  0`À€  |ÆÎŞöæ|  0p0000ü  xÌ8`Ìü  xÌ8Ìx  <lÌş  üÀøÌx  8`ÀøÌÌx  üÌ000  xÌÌxÌÌx  xÌÌ|p   00  00   00  00` 0`À`0    ü  ü   `00`  xÌ0 0  |ÆŞŞŞÀx  0xÌÌüÌÌ  üff|ffü  <fÀÀÀf<  ølffflø  şbhxhbş  şbhxh`ğ  <fÀÀÎf>  ÌÌÌüÌÌÌ  x00000x  ÌÌx  æflxlfæ  ğ```bfş  ÆîşşÖÆÆ  ÆæöŞÎÆÆ  8lÆÆÆl8  üff|``ğ  xÌÌÌÜx  üff|lfæ  xÌàpÌx  ü´0000x  ÌÌÌÌÌÌü  ÌÌÌÌÌx0  ÆÆÆÖşîÆ  ÆÆl88lÆ  ÌÌÌx00x  şÆŒ2fş  x`````x  À`0  xx  8lÆ            ÿ 00        x|Ìv  à``|ffÜ    xÌÀÌx  |ÌÌv    xÌüÀx  8l`ğ``ğ    vÌÌ|ø à`lvffæ  0 p000x   ÌÌx à`flxlæ  p00000x    ÌşşÖÆ    øÌÌÌÌ    xÌÌÌx    Üff|`ğ   vÌÌ|   Üvf`ğ    |Àxø  0|004    ÌÌÌÌv    ÌÌÌx0    ÆÖşşl    Æl8lÆ    ÌÌÌ|ø   ü˜0dü  00à00     à0000à  vÜ        8lÆÆş  xÌÀÌxx  Ì ÌÌÌ~   xÌüÀx  ~Ã<>f?  Ì x|Ì~  à x|Ì~  00x|Ì~    xÀÀx8 ~Ã<f~`<  Ì xÌüÀx  à xÌüÀx  Ì p000x  |Æ8<  à p000x  Æ8lÆşÆÆ  00 xÌüÌ   ü`x`ü    Ì  >lÌşÌÌÎ  xÌ xÌÌx   Ì xÌÌx   à xÌÌx  xÌ ÌÌÌ~   à ÌÌÌ~   Ì ÌÌ|ø Ã<ff<  Ì ÌÌÌÌx  ~ÀÀ~ 8ldğ`æü  ÌÌxü0ü00 øÌÌúÆÏÆÇ <Øp  x|Ì~  8 p000x    xÌÌx    ÌÌÌ~   ø øÌÌÌ  ü ÌìüÜÌ  <ll> ~   8ll8 |   0 0`ÀÌx     üÀÀ      ü   ÃÆÌŞ3fÌ ÃÆÌÛ7oÏ     3fÌf3    Ìf3fÌ   "ˆ"ˆ"ˆ"ˆˆUªUªUªUªªÛwÛîÛwÛîîøøø6666ö6666    ş6666  øø66öö6666666666666  şö666666öş    6666ş    øø        ø    ÿ        ÿ    ÿ    ÿ6666766666670?      ?07666666÷ ÿ      ÿ ÷6666667076666  ÿ ÿ    66÷ ÷6666ÿ ÿ    6666ÿ      ÿ ÿ    ÿ66666666?              ?66666666ÿ6666ÿÿø        ÿÿÿÿÿÿÿÿÿ    ÿÿÿÿÿğğğğğğğğğÿÿÿÿ       vÜÈÜv  xÌÌØÆÆÌ  üÌÀÀÀÀÀ   şlllll  üÌ`0`Ìü    ~ØØØp   ffff|`À  vÜ  ü0xÌÌx0ü 8lÆşÆl8  8lÆÆllî  0|ÌÌx    ~ÛÛ~   ~ÛÛ~`À 8`ÀøÀ`8  xÌÌÌÌÌÌ   ü ü ü   00ü00 ü  `00` ü  0`0 ü   ØØp 00 ü 00   vÜ vÜ   8ll8                    ìl< xllll    p0`x      <<<<            

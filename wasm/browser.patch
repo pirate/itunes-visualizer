@@ -1,0 +1,59 @@
+--- a/Common/UI/EgOSUtils.cpp
++++ b/Common/UI/EgOSUtils.cpp
+@@ -1,3 +1,6 @@
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++#endif
+ #include <libvisual/libvisual.h>
+ #include "EgOSUtils.h"
+ 
+@@ -589,6 +592,11 @@
+ 
+ 
+ long EgOSUtils::CurTimeMS() {
++    // Browser rendering needs a monotonic clock with millisecond precision;
++    // epoch milliseconds lose precision when the engine converts time to float.
++    #ifdef __EMSCRIPTEN__
++    return (long) emscripten_get_now();
++    #endif
+ 	#if EG_WIN
+ 	return ::timeGetTime();
+ 	#elif EG_MAC
+@@ -660,8 +668,10 @@
+ 
+ 
+ long EgOSUtils::Rnd( long min, long max ) {
+-	long maxRnd 	= std::numeric_limits<uint32_t>::max();
+-	long retNum 	= LV::rand() * ( max - min + 1 ) / maxRnd + min;
++	// Widen before multiplication: WASM32 long cannot hold a uint32 maximum
++    // or its product with a transition duration.
++    double maxRnd = std::numeric_limits<uint32_t>::max();
++	long retNum 	= (double) LV::rand() * ( max - min + 1 ) / maxRnd + min;
+ 
+ 	if ( retNum >= max )
+ 		return max;
+--- a/GForceCommon/G-Force.cpp
++++ b/GForceCommon/G-Force.cpp
+@@ -211,7 +211,11 @@
+ 
+ 
+ 
+-GForce::~GForce() {
++GForce::~GForce() { SavePrefs(); }
++
++// Browsers can persist the original preferences before a tab is closed;
++// destructor-only writes would otherwise be lost on browser shutdown.
++void GForce::SavePrefs() {
+ 
+ 	// Rewrite the prefs to disk...
+ 	mPrefs.SetPref( VAL('S','S','v','r'), mScrnSaverDelay / 60.0 );
+--- a/GForceCommon/Headers/G-Force.h
++++ b/GForceCommon/Headers/G-Force.h
+@@ -68,6 +68,7 @@
+ 	public:	
+ 								GForce( void* inRefCon = 0 );
+ 								~GForce();
++        void SavePrefs();
+ 
+ 
+ 		void					SetOutVideoBuffer( unsigned char *inVideoBuffer);

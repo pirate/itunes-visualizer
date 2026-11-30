@@ -1,0 +1,38 @@
+name: GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check app.js
+      - run: npm test
+      - name: Package browser files
+        run: |
+          mkdir -p public/wasm
+          cp index.html app.js style.css NOTICE public/
+          cp wasm/gforce.js wasm/gforce.wasm wasm/gforce.data wasm/AUTHORS.G-Force wasm/COPYING* public/wasm/
+          cp -R assets public/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
