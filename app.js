@@ -169,7 +169,7 @@ async function playAudio(url, label) {
     if (generation === sourceGeneration) { stopAudio(); toast(`Audio could not play: ${error.message}`); }
   }
 }
-$('#radio').onclick = () => playAudio('https://ice6.somafm.com/groovesalad-128-mp3', 'SomaFM · Groove Salad');
+$('#radio').onclick = () => playAudio('https://stream.radioparadise.com/mp3-128', 'Radio Paradise');
 $('#file').onchange = event => {
   const file = event.target.files[0];
   if (file) playAudio(URL.createObjectURL(file), file.name);
