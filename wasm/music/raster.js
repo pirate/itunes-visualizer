@@ -47,19 +47,27 @@ export function rasterCoverage(subpaths, width, height, strokeWidth, cap = 'butt
       for (let y = bottom; y < top; y++) for (let x = left; x < right; x++) pixel(x, y);
       return;
     }
-    for (let y = bottom; y < top; y++) for (let x = left; x < right; x++) {
-      let area = points;
-      for (const [axis, limit, sign] of [[0, x, 1], [0, x + 1, -1], [1, y, 1], [1, y + 1, -1]]) {
-        area = clip(area, axis, limit, sign); if (area.length < 3) break;
+    for (let y = bottom; y < top; y++) {
+      // A diagonal stroke can span the whole image while crossing only a few
+      // pixels per row. Clip its strip once and visit just those candidates.
+      const row = clip(clip(points, 1, y, 1), 1, y + 1, -1);
+      if (row.length < 3) continue;
+      let xMin = right, xMax = left;
+      for (const point of row) {
+        xMin = Math.min(xMin, point[0]);
+        xMax = Math.max(xMax, point[0]);
       }
-      let sum = 0;
-      // Translate to this pixel before computing area to avoid cancellation
-      // between large absolute coordinates for tiny edge intersections.
-      for (let i = 0; i < area.length; i++) {
-        const a = area[i], b = area[(i + 1) % area.length];
-        sum += (a[0] - x) * (b[1] - y) - (a[1] - y) * (b[0] - x);
+      const first = Math.max(left, Math.floor(xMin)), end = Math.min(right, Math.ceil(xMax));
+      for (let x = first; x < end; x++) {
+        const area = clip(clip(row, 0, x, 1), 0, x + 1, -1);
+        let sum = 0;
+        // Translate to the pixel before computing its intersection area.
+        for (let i = 0; i < area.length; i++) {
+          const a = area[i], b = area[(i + 1) % area.length];
+          sum += (a[0] - x) * (b[1] - y) - (a[1] - y) * (b[0] - x);
+        }
+        if (Math.abs(sum) > 1e-12) pixel(x, y);
       }
-      if (Math.abs(sum) > 1e-12) pixel(x, y);
     }
   };
   const thinLine = (a, b) => {

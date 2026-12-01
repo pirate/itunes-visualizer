@@ -109,7 +109,12 @@ export function installMetal(objc, renderer, canvas) {
   objc.on('MTLDevice', 'newDefaultLibrary', () => objc.retain(library));
   objc.on('MTLDevice', 'newDepthStencilStateWithDescriptor:', (_, [descriptor]) =>
     objc.object('MTLDepthStencilState', { ...objc.get(descriptor).properties }));
-  objc.on('MTLBuffer', 'contents', record => record.value.pointer);
+  objc.on('MTLBuffer', 'contents', record => {
+    // The guest can keep this pointer and write through it on later frames.
+    // Until it escapes, the initial upload and GPU readbacks are authoritative.
+    record.value.cpuAccessible = true;
+    return record.value.pointer;
+  });
   objc.on('MTLBuffer', 'length', record => record.value.size);
   objc.on('MTLBuffer', 'didModifyRange:', () => {});
   objc.on('MTLBuffer', 'setLabel:', (record, [label]) => { record.value.gpu.label = objc.string(label); });
@@ -253,10 +258,12 @@ export function installMetal(objc, renderer, canvas) {
     const offset = runtime.offset(pointer, 32);
     record.value.pass.setScissorRect(...Array.from({ length: 4 }, (_, index) => Number(runtime.view.getBigUint64(offset + index * 8, true))));
   });
-  function uploadCPUChanges() {
+  function uploadCPUChanges(command) {
     // Shared Metal buffers may contain GPU results. Upload only bytes changed
     // by the CPU, otherwise a later command would overwrite those GPU writes.
-    for (const resource of resources) {
+    for (const pointer of command.retained ?? []) {
+      const resource = objc.get(pointer).value;
+      if (!resources.has(resource) || !resource.cpuAccessible) continue;
       const bytes = runtime.bytes.subarray(runtime.offset(resource.pointer), runtime.offset(resource.pointer) + resource.size);
       // Metal buffers are aligned, so compare whole words without invoking a
       // JavaScript callback for every byte of each full-resolution flow field.
@@ -325,7 +332,6 @@ export function installMetal(objc, renderer, canvas) {
     const key = `${topology}/${state.cullMode}/${state.frontFace}`;
     if (!source.variants.has(key)) source.variants.set(key, await device.createRenderPipelineAsync({ ...source.specification, primitive: { topology, cullMode: state.cullMode, frontFace: state.frontFace } }));
     const pipeline = source.variants.get(key);
-    uploadCPUChanges();
     for (const texture of state.textures) {
       if (texture.backing) throw new Error('Metal buffer-backed texture synchronization required');
     }
@@ -429,7 +435,9 @@ export function installMetal(objc, renderer, canvas) {
     // Native MTLBuffer.contents points into shared memory. Publish CPU writes
     // before submitting the original command buffer, then copy GPU writes back
     // only when the original code waits for its completion.
-    uploadCPUChanges();
+    // WebGPU executes queue writes before the submitted encoder. Synchronize
+    // its retained buffers once here, after all draws have been encoded.
+    uploadCPUChanges(record.value);
     if (record.value.drawable) retainForCommand(record.value, record.value.drawable);
     objc.retain(record.pointer);
     if (record.value.drawable) {
