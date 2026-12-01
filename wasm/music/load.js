@@ -46,26 +46,39 @@ export async function createVisualizer(canvas, { baseURL = new URL('./', import.
   const dispatch = new DispatchRuntime(runtime, blocks);
   objc.loadClasses(classes, methods);
   objc.loadBundle(JSON.parse(strings), JSON.parse(resources));
-  await loadAccelerate(runtime, new URL('accelerate/', base), wasm, compressed);
-  await loadMath(runtime, new URL('math/', base), wasm, compressed);
+  const fontSet = globalThis.document?.fonts ?? globalThis.fonts;
+  if (!fontSet) throw new Error('Browser font loading is unavailable');
+  const shaderDirectory = new URL('metal/', base);
+  if (revision) shaderDirectory.searchParams.set('v', revision);
+  // Libraries use separate CPUs and disjoint imports; fonts and shaders touch
+  // neither. Start all four independent asset groups together, then wait before
+  // entering original initialization, which may immediately use any of them.
+  let renderer;
+  try {
+    const loaded = await Promise.allSettled([
+      loadAccelerate(runtime, new URL('accelerate/', base), wasm, compressed),
+      loadMath(runtime, new URL('math/', base), wasm, compressed),
+      Promise.all([['Menlo-Regular', 'Menlo-Regular'], ['.SFNS-Bold', 'SFNS-Bold'], ['Helvetica', 'Helvetica']].map(async ([family, file]) => {
+        const face = new FontFace(family, await read(new URL(`fonts/${file}.woff2`, base)));
+        await face.load();
+        fontSet.add(face);
+      })),
+      WebGPURenderer.create(shaderDirectory).then(value => { renderer = value; }),
+    ]);
+    // Wait for every owner before cleanup so a late device allocation cannot
+    // escape disposal after a different download has already failed.
+    const failure = loaded.find(result => result.status === 'rejected');
+    if (failure) throw failure.reason;
+  } catch (error) {
+    renderer?.device.destroy();
+    throw error;
+  }
   // Critters repeats the same float calculations for twelve related waves.
   // Its traced evaluator preserves Music's constants, rounding and pen bytes;
   // comparing all outputs against the original function verifies this shortcut.
   createWaveforms(runtime).install();
   const polar = createDeltafields(runtime), cartesian = createCartesian(runtime);
   dispatch.applyFunction = (invoke, context, index) => polar.apply(invoke, context, index) || cartesian.apply(invoke, context, index);
-  const fontSet = globalThis.document?.fonts ?? globalThis.fonts;
-  if (!fontSet) throw new Error('Browser font loading is unavailable');
-  // The native CoreText bridge requests these exact faces. Load their original
-  // glyphs before the factory measures or renders any help/FPS text.
-  await Promise.all([['Menlo-Regular', 'Menlo-Regular'], ['.SFNS-Bold', 'SFNS-Bold'], ['Helvetica', 'Helvetica']].map(async ([family, file]) => {
-    const face = new FontFace(family, await read(new URL(`fonts/${file}.woff2`, base)));
-    await face.load();
-    fontSet.add(face);
-  }));
-  const shaderDirectory = new URL('metal/', base);
-  if (revision) shaderDirectory.searchParams.set('v', revision);
-  const renderer = await WebGPURenderer.create(shaderDirectory);
   try {
     const host = installMetal(objc, renderer, canvas);
     const engine = new MusicEngine(runtime, objc, dispatch, host);

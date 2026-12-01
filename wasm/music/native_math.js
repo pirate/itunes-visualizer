@@ -40,13 +40,19 @@ export async function loadMath(runtime, baseURL, wasmBytes, readFile = async url
     if (!mapping) throw new Error(`Missing system math mapping at 0x${address.toString(16)}`);
     return mapping.pointer + Number(address - mapping.address);
   };
-  for (const row of rows) {
+  // These cache pages are independent downloads. Fetch and verify them together
+  // so dozens of small files cost one network round trip, then preserve manifest
+  // order when copying potentially overlapping native mappings.
+  const segments = await Promise.all(rows.map(async row => {
     const bytes = new Uint8Array(await readFile(new URL(row.file, directory)));
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
     const sha256 = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
     if (bytes.length !== row.size || sha256 !== row.sha256) throw new Error(`System math snapshot mismatch: ${row.file}`);
-    new Uint8Array(cpu.memory.buffer, locate(row.address, row.size), row.size).set(bytes);
-  }
+    return bytes;
+  }));
+  rows.forEach((row, index) => {
+    new Uint8Array(cpu.memory.buffer, locate(row.address, row.size), row.size).set(segments[index]);
+  });
   const view = new DataView(cpu.memory.buffer);
   for (const line of pointersText.trim().split('\n').slice(1)) {
     const [address, raw, target] = line.split('\t').slice(0, 3).map(BigInt);

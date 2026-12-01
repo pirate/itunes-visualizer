@@ -3,33 +3,60 @@ export class WebGPURenderer {
   static async create(shaderDirectory) {
     const adapter = await navigator.gpu?.requestAdapter();
     if (!adapter) throw new Error('WebGPU is unavailable');
-    return new WebGPURenderer(await adapter.requestDevice(), shaderDirectory);
+    const renderer = new WebGPURenderer(await adapter.requestDevice(), shaderDirectory);
+    try {
+      await renderer.preload();
+      return renderer;
+    } catch (error) {
+      renderer.device.destroy();
+      throw error;
+    }
   }
 
   constructor(device, shaderDirectory) {
     this.device = device;
     this.shaderDirectory = shaderDirectory;
     this.modules = new Map();
+    this.sources = new Map();
     this.bindings = new Map();
     this.computePipelines = new Map();
   }
 
+  async fetchSource(file) {
+    const url = new URL(file, this.shaderDirectory);
+    url.search = new URL(this.shaderDirectory).search;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Shader ${file}: HTTP ${response.status}`);
+    return response.text();
+  }
+
+  async preload() {
+    const manifest = JSON.parse(await this.fetchSource('manifest.json'));
+    // Music requests its functions one at a time while constructing Metal
+    // pipelines. Fetch their small sources concurrently so native call order
+    // does not introduce a network round trip for every function. Compile only
+    // the functions actually requested by the original renderer.
+    await Promise.all(manifest.functions.filter(fn => fn.wgsl).map(async fn => {
+      this.sources.set(fn.name, await this.fetchSource(fn.wgsl));
+    }));
+  }
+
   async module(name) {
     if (!this.modules.has(name)) {
-      const url = new URL(`${name}.wgsl`, this.shaderDirectory);
-      url.search = new URL(this.shaderDirectory).search;
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`Shader ${name}: HTTP ${response.status}`);
-      const code = await response.text();
-      const module = this.device.createShaderModule({ label: name, code });
-      // AIR argument indices survive translation as WGSL bindings. Use those
-      // declarations to bind the resources requested by the original renderer.
-      this.bindings.set(name, [...code.matchAll(/@group\((\d+)\)\s+@binding\((\d+)\)\s+var(?:<([^>]+)>)?/g)]
-        .map(match => ({ group: Number(match[1]), binding: Number(match[2]), writable: /\bstorage\s*,\s*read_write\b/.test(match[3] || '') })));
-      const info = await module.getCompilationInfo();
-      const errors = info.messages.filter(message => message.type === 'error');
-      if (errors.length) throw new Error(errors.map(message => `${name}:${message.lineNum}: ${message.message}`).join('\n'));
-      this.modules.set(name, module);
+      // Store the pending compilation too: concurrent native requests for the
+      // same function must share one module and its binding metadata.
+      this.modules.set(name, (async () => {
+        const code = this.sources.get(name) ?? await this.fetchSource(`${name}.wgsl`);
+        const module = this.device.createShaderModule({ label: name, code });
+        // AIR argument indices survive translation as WGSL bindings. Use those
+        // declarations to bind the resources requested by the original renderer.
+        this.bindings.set(name, [...code.matchAll(/@group\((\d+)\)\s+@binding\((\d+)\)\s+var(?:<([^>]+)>)?/g)]
+          .map(match => ({ group: Number(match[1]), binding: Number(match[2]), writable: /\bstorage\s*,\s*read_write\b/.test(match[3] || '') })));
+        const info = await module.getCompilationInfo();
+        const errors = info.messages.filter(message => message.type === 'error');
+        if (errors.length) throw new Error(errors.map(message => `${name}:${message.lineNum}: ${message.message}`).join('\n'));
+        return module;
+      })());
     }
     return this.modules.get(name);
   }

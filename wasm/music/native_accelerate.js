@@ -51,9 +51,14 @@ export async function loadAccelerate(runtime, baseURL, wasmBytes, readFile = asy
     if (!mapping) throw new Error(`Missing Accelerate mapping at 0x${address.toString(16)}`);
     return mapping.pointer + Number(address - mapping.address);
   };
-  // All allocations are complete before creating memory views: growing a WASM
-  // memory detaches previously obtained JS buffers.
-  for (const row of rows) {
+  // Download independent cache/heap pages together. Keep the later copies in
+  // manifest order: overlapping mappings and the initial-data overlay must
+  // retain their original precedence regardless of network completion order.
+  const initial = initialText.trim().split('\n').slice(1).map(line => {
+    const [, address, size, file] = line.split('\t');
+    return { address: BigInt(address), size: Number(size), file };
+  });
+  const segments = await Promise.all([...rows, ...initial].map(async row => {
     const bytes = new Uint8Array(await readFile(new URL(row.file, directory)));
     if (bytes.length !== row.size) throw new Error(`Accelerate segment size mismatch: ${row.file}`);
     if (row.name === 'libvDSP.__TEXT') {
@@ -66,17 +71,19 @@ export async function loadAccelerate(runtime, baseURL, wasmBytes, readFile = asy
         throw new Error(`Unsupported libvDSP image: ${sha256}`);
       }
     }
-    new Uint8Array(cpu.memory.buffer, locate(row.address, row.size), row.size).set(bytes);
-  }
+    return bytes;
+  }));
+  // All allocations are complete before creating memory views: growing a WASM
+  // memory detaches previously obtained JS buffers.
+  rows.forEach((row, index) => {
+    new Uint8Array(cpu.memory.buffer, locate(row.address, row.size), row.size).set(segments[index]);
+  });
   // A snapshot from an M5 contains already-selected SME kernels. Restore the
   // library's original state before its first FFT setup, then let its own
   // planner select kernels for the emulator's supported CPU capabilities.
-  for (const line of initialText.trim().split('\n').slice(1)) {
-    const [, address, size, file] = line.split('\t');
-    const bytes = new Uint8Array(await readFile(new URL(file, directory)));
-    if (bytes.length !== Number(size)) throw new Error('Initial Accelerate data size mismatch');
-    new Uint8Array(cpu.memory.buffer, locate(BigInt(address), bytes.length), bytes.length).set(bytes);
-  }
+  initial.forEach((row, index) => {
+    new Uint8Array(cpu.memory.buffer, locate(row.address, row.size), row.size).set(segments[rows.length + index]);
+  });
   let view = new DataView(cpu.memory.buffer);
   for (const line of pointersText.trim().split('\n').slice(1)) {
     const [address, raw, target] = line.split('\t').map((value, index) => index < 3 ? BigInt(value) : value);

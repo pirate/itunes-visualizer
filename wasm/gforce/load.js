@@ -29,17 +29,22 @@ export async function createVisualizer(canvas, {baseURL = new URL('./', import.m
     return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   };
   const text = async name => new TextDecoder().decode(await read(name));
-  const [wasm, image, imports, resources, manifest, standaloneOptions, standaloneParameters] = await Promise.all([
+  const fontSet = globalThis.document?.fonts ?? globalThis.fonts;
+  if (!fontSet) throw new Error('Browser font loading is unavailable');
+  // The font does not depend on the executable snapshot. Fetch and decode it
+  // with the other assets instead of adding another cold network round trip.
+  const [wasm, image, imports, resources, manifest, standaloneOptions, standaloneParameters, face] = await Promise.all([
     read('../music/music.wasm'), read('G-Force.arm64.bin.gz'), text('G-Force.arm64.imports.tsv.gz'),
     text('resources.json.gz').then(JSON.parse), text('manifest.json').then(JSON.parse),
     text('Standalone.options.txt.gz'), read('Standalone.parameters.bin.gz'),
+    (async () => {
+      const font = new FontFace('.AppleSystemUIFont', await read('SFNS.woff2'), {weight: '1 1000'});
+      return font.load();
+    })(),
   ]);
   // Preserve the native glyphs and variable weight/optical-size axes on hosts
   // whose system-ui font is different from AppKit's original SFNS face.
-  const fontSet = globalThis.document?.fonts ?? globalThis.fonts;
-  if (!fontSet) throw new Error('Browser font loading is unavailable');
-  const face = new FontFace('.AppleSystemUIFont', await read('SFNS.woff2'), {weight: '1 1000'});
-  await face.load(); fontSet.add(face);
+  fontSet.add(face);
   const {instance} = await WebAssembly.instantiate(wasm);
   const runtime = new MusicRuntime(instance.exports, image, imports), objc = new ObjCRuntime(runtime);
   const filesystem = new GForceFileSystem(runtime, resources, objc);

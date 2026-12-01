@@ -1,3 +1,21 @@
+// Cooperative execution needs a browser task boundary, not an elapsed-time
+// delay. Chromium can throttle nested zero-delay timers to ~100ms even while
+// document.visibilityState is visible; startup then spends far more time
+// waiting than executing the original guest. Keep actual pthread deadlines on
+// timers below, and use the browser scheduler/message queue only for yielding.
+let taskChannel;
+const taskResolvers = [];
+function yieldTask() {
+  if (globalThis.scheduler?.yield) return globalThis.scheduler.yield();
+  // Node probes use its immediate task queue without creating persistent ports.
+  if (typeof globalThis.setImmediate === 'function') return new Promise(resolve => setImmediate(resolve));
+  if (!taskChannel) {
+    taskChannel = new MessageChannel();
+    taskChannel.port1.onmessage = () => taskResolvers.shift()?.();
+  }
+  return new Promise(resolve => { taskResolvers.push(resolve); taskChannel.port2.postMessage(null); });
+}
+
 /** Cooperative execution of the original pthread workers in shared guest RAM. */
 export function installThreads(runtime, { objc, quantum = 100000, turnMilliseconds = 8, stackSize = 1024 * 1024 } = {}) {
   if (!runtime.cpu.cpu_save_slot) throw new Error('The ARM64 runner needs pthread context-slot exports');
@@ -104,13 +122,13 @@ export class GForceThreads {
     // Disposing the complete guest stops its CPU, rather than pretending that
     // every worker returned normally or that pending filesystem jobs completed.
     this.closed = true;
-    if (this.timer) clearTimeout(this.timer);
+    this.timer?.();
     this.timer = null;
     for (const resolve of this.wakeResolvers.splice(0)) resolve();
   }
   fail(error) {
     this.failure ??= error;
-    if (this.timer) clearTimeout(this.timer);
+    this.timer?.();
     this.timer = null;
     // An import fault leaves its original frame suspended at the call site.
     // Do not retry that same instruction from an already-queued background
@@ -213,7 +231,7 @@ export class GForceThreads {
         await this.step(runnable[this.cursor++ % runnable.length]);
         if (performance.now() - turn >= this.turnMilliseconds) {
           if (!target) return;
-          await new Promise(resolve => setTimeout(resolve, 0)); turn = performance.now();
+          await yieldTask(); turn = performance.now();
         }
       }
       if (this.closed && target && !target.done) throw new Error('G-Force pthread scheduler is closed');
@@ -227,18 +245,28 @@ export class GForceThreads {
     const runnable = threads.some(t => t.state === 'runnable' && t.frames.length);
     const deadlines = threads.map(t => t.wait?.deadline).filter(Number.isFinite);
     if (!runnable && !deadlines.length) return;
-    const delay = runnable ? 0 : Math.max(0, Math.min(...deadlines) - Date.now());
-    this.timer = setTimeout(async () => {
+    let cancelled = false;
+    const run = async () => {
+      if (cancelled) return;
       this.timer = null;
       if (this.depth || this.hostCall || this.failure || this.closed) return;
       try { this.background = this.drive(); await this.background; } catch (error) { console.error(error); }
       finally { this.background = null; }
       this.kick();
-    }, delay);
-    // A command-line probe can terminate when only background workers remain;
-    // browsers have no unref and continue scheduling them normally.
-    this.timer.unref?.();
+    };
+    if (runnable) {
+      // A queued task cannot be removed from MessageChannel. Retain the same
+      // cancellation/ownership guard so disposal cannot restart a guest frame.
+      this.timer = () => { cancelled = true; };
+      yieldTask().then(run);
+    } else {
+      const delay = Math.max(0, Math.min(...deadlines) - Date.now());
+      const timer = setTimeout(run, delay);
+      this.timer = () => { cancelled = true; clearTimeout(timer); };
+      timer.unref?.();
+    }
   }
+
   mutex(pointer) {
     let mutex = this.mutexes.get(pointer);
     if (!mutex) {
