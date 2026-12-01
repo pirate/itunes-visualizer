@@ -43,10 +43,12 @@ def main():
         info = DlInfo()
         return info if system.dladdr(address, ctypes.byref(info)) else None
 
-    names = ['_simd_pow_d2', '_simd_sin_d2', '_simd_cos_d2', '__sincos_stret', '__sincosf_stret']
+    names = ['_simd_pow_d2', '_simd_sin_d2', '_simd_cos_d2', '__sincos_stret', '__sincosf_stret', '__exp10f', '__exp10']
     names += [name + suffix for name in ['sin', 'cos', 'tan', 'sqrt', 'exp', 'log',
         'floor', 'ceil', 'fabs', 'pow', 'atan2', 'acos', 'asin', 'atan', 'exp2', 'log2', 'fmod']
         for suffix in ['', 'f']]
+    names += ['acosh', 'asinh', 'atanh', 'copysign', 'cosh', 'expm1', 'sinh', 'tanh',
+        'frexp', 'ldexp', 'modf', 'hypot', 'hypotf', 'log10', 'log10f']
     functions = {name: ctypes.cast(getattr(system, name), ctypes.c_void_p).value for name in names}
     info = lookup(functions['_simd_pow_d2'])
     if not info or not info.name.endswith(b'/libsystem_m.dylib'):

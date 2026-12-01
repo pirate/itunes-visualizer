@@ -8,8 +8,25 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--output', type=Path, default=Path('local/fonts'))
+parser.add_argument('--gforce', action='store_true', help='Convert the original variable system font used by G-Force')
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
+if args.gforce:
+    source = Path('/System/Library/Fonts/SFNS.ttf')
+    font = TTFont(source, recalcTimestamp=False)
+    glyphs = font.getGlyphOrder()
+    # G-Force requests several sizes and weights from the same system family.
+    # Keep its original variation axes so optical size is not frozen at 13pt.
+    font.flavor = 'woff2'
+    target = args.output / 'SFNS.woff2'
+    font.save(target)
+    axes = lambda value: [(axis.axisTag, axis.minValue, axis.defaultValue, axis.maxValue) for axis in value['fvar'].axes]
+    with TTFont(target) as decoded:
+        if decoded.getGlyphOrder() != glyphs or axes(decoded) != axes(font):
+            raise ValueError('WOFF2 conversion changed the variable system font')
+    (args.output / 'source.txt').write_text(f'SFNS\t{source}\t{hashlib.sha256(source.read_bytes()).hexdigest()}\t{len(glyphs)} glyphs\n')
+    print(f'{target}: {target.stat().st_size:,} bytes, {len(glyphs)} original glyphs')
+    raise SystemExit(0)
 menlo_path = Path('/System/Library/Fonts/Menlo.ttc')
 collection = TTCollection(menlo_path, recalcTimestamp=False)
 menlo = next(font for font in collection.fonts if font['name'].getDebugName(6) == 'Menlo-Regular')

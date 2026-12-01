@@ -1,0 +1,2 @@
+SFNS	/System/Library/Fonts/SFNS.ttf	44890958f3e0b997028121ed7c7a789f3f5cce227c7a93ce8f86ec0db26da571	2954 glyphs
+Standalone	local/g-force-5.9.8/expanded/com.soundspectrum.G-Force.apps.pkg/Payload/G-Force/G-Force Standalone.app/Contents/MacOS/Standalone	24113e57e0a51dfbfdc29954c21247387f13abba41b4fe090617599206eab1cd	ARM64 options 0x100011f02; AEPs parameters 0x100011c90

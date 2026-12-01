@@ -1,0 +1,20 @@
+{
+  "version": "5.9.8",
+  "distribution": "Trial",
+  "build": "c5d43ce",
+  "architecture": "arm64",
+  "base": "0x100000000",
+  "sha256": "d1bc2d18432479b7e208a4bf7cdae971f6ffe6d52968ae3974f879f99bbe378c",
+  "initializers": [
+    "0x1001eb8c4",
+    "0x1001eb984",
+    "0x1001eba58",
+    "0x1001ebad4",
+    "0x1001ebe08",
+    "0x1001ebea8"
+  ],
+  "entrypoints": {
+    "GetSSVisualAPI": "0x100187a5c",
+    "ReleaseSSVisualAPI": "0x100187b7c"
+  }
+}

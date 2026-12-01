@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tools/test_music.mjs",
+    "test": "node tools/test_music.mjs && node tools/test_gforce.mjs",
     "start": "python3 -m http.server 8000 --directory public",
-    "build": "sh tools/build_music.sh --cpu-only && python3 tools/package_music.py && python3 tools/build_site.py",
-    "test:gforce": "node tools/test_wasm.mjs",
+    "build": "sh tools/build_music.sh --cpu-only && python3 tools/package_music.py && python3 tools/build_gforce.py && python3 tools/build_site.py",
+    "test:gforce": "node tools/test_gforce.mjs",
     "build:extract": "sh tools/build_music.sh"
   }
 }

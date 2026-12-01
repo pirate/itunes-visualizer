@@ -118,6 +118,9 @@ export function installGraphics(objc) {
     // those bytes before OS drawing and export premultiplied pixels afterwards.
     readPixels(state); action(state.context); writePixels(state);
   };
+  // AppKit's NSLayoutManager draws into these same original bitmap contexts.
+  // Share synchronization instead of maintaining a second pixel conversion.
+  objc.graphics = { draw, readPixels, writePixels };
   rt.bind('_CGBitmapContextCreateImage', () => {
     const state = value(x(0)); readPixels(state);
     const snapshot = canvas(state.width, state.height); snapshot.getContext('2d').drawImage(state.canvas, 0, 0);

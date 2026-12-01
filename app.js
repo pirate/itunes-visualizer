@@ -1,7 +1,10 @@
 import { createVisualizer } from './music/load.js';
 
 const $ = selector => document.querySelector(selector);
-const canvas = $('#canvas');
+const musicCanvas = $('#canvas'), gforceCanvas = $('#gforce-canvas');
+let canvas = musicCanvas, visualizer = 'music', requestedVisualizer = 'music';
+const engines = new Map();
+let switching = false, frame;
 const overlay = $('#overlay');
 const overlayContext = overlay.getContext('2d');
 const screen = $('#screen');
@@ -12,6 +15,7 @@ let engine, audioContext, audioSetup, capture, output, mediaSource;
 let microphoneSource, microphoneStream, microphoneStart = 0;
 let objectURL, latestAudio, sourceGeneration = 0, toastTimer;
 let desiredSize, running = true;
+let fullscreenOperation;
 const backingScale = window.devicePixelRatio || 1;
 // Keep standard timing entries available to browser profiling tools without
 // adding a second FPS display or retaining an unbounded performance timeline.
@@ -29,23 +33,56 @@ const originalKeys = {
   'color-prev': 'Z', 'color-next': 'X', mode: 'M', random: 'R',
   fps: 'F', config: 'C', help: '/',
 };
-async function sendKey(key) {
-  if (!engine || !running) return;
-  try { await engine.key(key); }
-  catch (error) { console.error(error); failVisualizer(); }
+const gforceKeys = {
+  'wave-prev': 'a', 'wave-next': 's', 'flow-prev': 'z', 'flow-next': 'x',
+  'color-prev': 'q', 'color-next': 'w', config: 'l', help: 'h',
+  fps: 'D', mode: '\\', random: ' ',
+};
+async function sendKey(key, modifiers = {}) {
+  if (!engine || !running || switching) return;
+  const active = engine;
+  try { await active.key(key, modifiers); }
+  catch (error) { console.error(error); if (engine === active) failVisualizer(); }
 }
 document.querySelectorAll('[data-command]').forEach(button => {
   button.disabled = true;
-  button.addEventListener('click', () => sendKey(originalKeys[button.dataset.command]));
+  button.addEventListener('click', () => {
+    const keys = visualizer === 'gforce' ? gforceKeys : originalKeys;
+    sendKey(keys[button.dataset.command], {shiftKey: visualizer === 'gforce' && button.dataset.command === 'fps'});
+  });
 });
-$('#fullscreen').onclick = async () => {
+function setFullscreen(enabled) {
+  if (fullscreenOperation?.enabled === enabled) return fullscreenOperation.promise;
+  if (Boolean(document.fullscreenElement) === enabled) return Promise.resolve(0);
+  let request;
   try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await screen.requestFullscreen();
-  } catch { toast('Full screen is unavailable.'); }
+    request = enabled ? screen.requestFullscreen() : document.exitFullscreen();
+  } catch { toast('Full screen is unavailable.'); return Promise.resolve(55012); }
+  const operation = {enabled};
+  operation.promise = request.then(() => 0, () => { toast('Full screen is unavailable.'); return 55012; })
+    .finally(() => { if (fullscreenOperation === operation) fullscreenOperation = undefined; });
+  fullscreenOperation = operation;
+  return operation.promise;
+}
+$('#fullscreen').onclick = () => {
+  // Browser fullscreen requires the user gesture immediately. The native
+  // handler can then finish its normal FSHt host request on the same promise.
+  setFullscreen(!document.fullscreenElement);
+  if (visualizer === 'gforce') sendKey('\r', {shiftKey: true});
 };
 document.addEventListener('keydown', event => {
-  if (event.ctrlKey || event.metaKey || event.altKey || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) return;
+  if (event.target.tagName === 'BUTTON' && [' ', 'Enter'].includes(event.key)) return;
+  if (event.ctrlKey || event.metaKey || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) return;
+  if (visualizer === 'gforce') {
+    // Keep browser focus/navigation keys on the surrounding HTML controls;
+    // the native interface receives them when the visualizer has focus.
+    if ([...event.key].length !== 1 && !screen.contains(event.target)) return;
+    const key = engine?.keyCharacters(event);
+    if (!key) return;
+    if (event.key === 'Enter' && (event.shiftKey || event.altKey)) setFullscreen(!document.fullscreenElement);
+    event.preventDefault(); sendKey(key, event); return;
+  }
+  if (event.altKey) return;
   // Music's host supplies text to the original handler. Slash remains slash
   // with Shift held, matching the physical help key used by the native host.
   const key = event.code === 'Slash' ? '/' : event.key;
@@ -53,6 +90,29 @@ document.addEventListener('keydown', event => {
   event.preventDefault();
   sendKey(key);
 });
+document.addEventListener('keyup', event => {
+  if (visualizer !== 'gforce' || event.ctrlKey || event.metaKey
+      || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) return;
+  if ([...event.key].length !== 1 && !screen.contains(event.target)) return;
+  const key = engine?.keyCharacters(event);
+  if (!key) return;
+  sendKey(key, event);
+});
+for (const [browserType, type] of [['mousedown', 'pointerdown'], ['mouseup', 'pointerup'], ['mousemove', 'pointermove']]) {
+  gforceCanvas.addEventListener(browserType, async event => {
+    if (visualizer !== 'gforce' || !running || switching) return;
+    if (type === 'pointerdown') screen.focus({preventScroll: true});
+    const active = engine, rect = gforceCanvas.getBoundingClientRect();
+    // MouseEvent.detail preserves Cocoa's clickCount, including double-clicks.
+    // Coordinates use the same drawable units as the original Attach rectangle.
+    try {
+      await active.pointer({type, x: (event.clientX - rect.left) * gforceCanvas.width / rect.width,
+        y: (event.clientY - rect.top) * gforceCanvas.height / rect.height, button: event.button, detail: event.detail,
+        shiftKey: event.shiftKey, altKey: event.altKey, ctrlKey: event.ctrlKey, metaKey: event.metaKey});
+    } catch (error) { console.error(error); if (engine === active) failVisualizer(); }
+  });
+}
+gforceCanvas.addEventListener('contextmenu', event => event.preventDefault());
 
 async function setupAudio() {
   audioContext ??= new AudioContext();
@@ -69,7 +129,10 @@ async function setupAudio() {
     capture.port.onmessage = ({ data }) => {
       // Keep the newest complete block when original rendering takes longer
       // than an audio quantum. A backlog would make the picture lag the music.
-      if (data.generation === sourceGeneration) latestAudio = data.samples;
+      if (data.generation === sourceGeneration) {
+        if (visualizer === 'gforce' && engine && !switching) engine.audio(data.samples, {sampleRate: audioContext.sampleRate});
+        else latestAudio = data.samples;
+      }
     };
   })().catch(error => { audioSetup = undefined; throw error; });
   await Promise.all([resumed, audioSetup]);
@@ -77,6 +140,7 @@ async function setupAudio() {
 
 function stopAudio() {
   sourceGeneration++;
+  engine?.resetAudio?.();
   latestAudio = undefined;
   mediaSource?.disconnect();
   microphoneSource?.disconnect(); microphoneSource = undefined;
@@ -89,7 +153,7 @@ function stopAudio() {
   $('#stop').hidden = true;
   $('#radio').textContent = 'Play radio';
   $('#microphone').setAttribute('aria-pressed', 'false');
-  $('#track').textContent = 'iTunes Classic Visualizer';
+  $('#track').textContent = visualizer === 'gforce' ? 'G-Force 5.9.8' : 'iTunes Classic Visualizer';
 }
 
 async function playAudio(url, label) {
@@ -165,23 +229,28 @@ function sizeCanvases({ width, height }) {
 }
 function failVisualizer() {
   running = false;
+  // A faulted native runtime cannot resume at its interrupted instruction.
+  // Remove it from the cache so choosing its button starts a fresh instance.
+  engines.delete(visualizer);
+  engine?.threads?.close();
+  engine?.renderer?.dispose?.();
   $('#loading').textContent = 'Visualizer could not continue.';
   $('#loading').hidden = false;
   document.querySelectorAll('[data-command]').forEach(button => { button.disabled = true; });
 }
 async function render() {
-  if (!running) return;
+  if (!running || switching) return;
   try {
     if (!document.hidden) {
       const started = performance.now();
       const { width, height } = desiredSize;
       if (canvas.width !== Math.round(width * backingScale) || canvas.height !== Math.round(height * backingScale)) {
         sizeCanvases(desiredSize);
-        await engine.resize(width, height);
+        await engine.resize(visualizer === 'gforce' ? canvas.width : width, visualizer === 'gforce' ? canvas.height : height);
       }
       const samples = latestAudio;
       latestAudio = undefined;
-      if (samples) {
+      if (samples && visualizer === 'music') {
         const seconds = microphoneStream ? audioContext.currentTime - microphoneStart : audio.currentTime;
         await engine.audio(samples, { milliseconds: Math.max(0, Math.min(0xffffffff, Math.floor(seconds * 1000))) });
       }
@@ -189,29 +258,96 @@ async function render() {
       // PCM conversion and Accelerate FFT run inside engine.audio; the browser
       // supplies no spectrum, waveform formulas, or effect-selection logic.
       if (await engine.tick()) {
-        engine.objc.layoutLayers(engine.host.layer);
-        await engine.overlays(engine.host.layer);
-        engine.objc.drawLayers(overlayContext, engine.host.layer, width, height, backingScale);
-        const timing = performance.measure('iTunes Classic Visualizer', { start: started, end: performance.now() });
+        if (visualizer === 'music') {
+          engine.objc.layoutLayers(engine.host.layer);
+          await engine.overlays(engine.host.layer);
+          engine.objc.drawLayers(overlayContext, engine.host.layer, width, height, backingScale);
+        }
+        const name = visualizer === 'gforce' ? 'G-Force 5.9.8' : 'iTunes Classic Visualizer';
+        const timing = performance.measure(name, { start: started, end: performance.now() });
         frameTimings.push(timing);
         if (frameTimings.length > 300) frameTimings.shift();
-        performance.clearMeasures('iTunes Classic Visualizer');
+        performance.clearMeasures(name);
       }
     }
-    requestAnimationFrame(render);
+    if (!switching) frame = requestAnimationFrame(() => { frame = render(); });
   } catch (error) { console.error(error); failVisualizer(); }
 }
 
 measure();
 sizeCanvases(desiredSize);
 new ResizeObserver(measure).observe(screen);
-try {
-  engine = await createVisualizer(canvas, { ...desiredSize, scale: backingScale });
-  $('#loading').hidden = true;
-  document.querySelectorAll('[data-command]').forEach(button => { button.disabled = false; });
-  requestAnimationFrame(render);
-} catch (error) {
-  console.error(error);
-  $('#loading').textContent = 'Visualizer could not start.';
+function updateControls() {
+  const isGForce = visualizer === 'gforce';
+  const name = isGForce ? 'G-Force 5.9.8' : 'iTunes Classic Visualizer';
+  screen.setAttribute('aria-label', `${name}. Press H for keyboard shortcuts.`);
+  if (!microphoneStream && !audio.getAttribute('src')) $('#track').textContent = name;
+  document.querySelectorAll('[data-visualizer]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.visualizer === visualizer)));
+  const keys = isGForce ? [['A', 'S'], ['Z', 'X'], ['Q', 'W']] : [['Q', 'W'], ['A', 'S'], ['Z', 'X']];
+  document.querySelectorAll('.component small').forEach((element, index) => {
+    element.querySelectorAll('kbd').forEach((key, position) => { key.textContent = keys[index][position]; });
+  });
+  $('#mode').textContent = isGForce ? 'Show controls' : 'Config mode';
+  $('#random').textContent = isGForce ? 'Visual edit' : 'Random';
+  $('#fps-button').textContent = isGForce ? 'Debug mode' : 'FPS';
 }
+async function selectVisualizer(name) {
+  requestedVisualizer = name;
+  if (switching) return;
+  switching = true;
+  document.querySelectorAll('[data-command]').forEach(button => { button.disabled = true; });
+  // Finish a frame before changing canvases. Audio keeps playing through the
+  // same Web Audio graph; switching engines must not restart microphone access.
+  if (typeof frame === 'number') cancelAnimationFrame(frame);
+  else await frame;
+  let loadingEngine, loadingTarget;
+  try {
+    while (requestedVisualizer !== visualizer || !engine || !running) {
+      const target = requestedVisualizer;
+      $('#loading').textContent = target === 'gforce' ? 'Loading G-Force 5.9.8…' : 'Loading Classic Visualizer…';
+      $('#loading').hidden = false;
+      let next = engines.get(target);
+      loadingTarget = target;
+      if (!next) {
+        if (target === 'gforce') {
+          const {createVisualizer: createGForce} = await import('./gforce/load.js');
+          next = loadingEngine = await createGForce(gforceCanvas, {width: Math.round(desiredSize.width * backingScale), height: Math.round(desiredSize.height * backingScale), scale: backingScale, fullscreen: setFullscreen});
+          // G-Force creates its font atlas on the first draw. Keep the loading
+          // state until that frame succeeds, before replacing the active view.
+          await next.tick();
+        } else next = await createVisualizer(musicCanvas, {...desiredSize, scale: backingScale});
+      }
+      loadingEngine = next;
+      const nextCanvas = target === 'gforce' ? gforceCanvas : musicCanvas;
+      const width = Math.round(desiredSize.width * backingScale), height = Math.round(desiredSize.height * backingScale);
+      // A newly created engine is already attached at this size. Detaching it
+      // immediately would discard its first frame and restart drawable setup.
+      if (nextCanvas.width !== width || nextCanvas.height !== height) {
+        nextCanvas.width = width; nextCanvas.height = height;
+        await next.resize(target === 'gforce' ? width : desiredSize.width, target === 'gforce' ? height : desiredSize.height);
+      }
+      engines.set(target, next); loadingEngine = undefined;
+      engine = next; visualizer = target; canvas = nextCanvas;
+      musicCanvas.hidden = target !== 'music'; gforceCanvas.hidden = target !== 'gforce'; overlay.hidden = target !== 'music';
+      overlay.width = width; overlay.height = height;
+      engine.resetAudio?.();
+      latestAudio = undefined; frameTimings.length = 0; updateControls();
+      running = true;
+    }
+    running = true; $('#loading').hidden = true;
+  } catch (error) {
+    if (loadingTarget) engines.delete(loadingTarget);
+    loadingEngine?.threads?.close();
+    loadingEngine?.renderer?.dispose?.();
+    console.error(error); requestedVisualizer = visualizer;
+    if (engine && running) { $('#loading').hidden = true; toast('Visualizer could not start.'); }
+    else $('#loading').textContent = 'Visualizer could not start.';
+  } finally {
+    switching = false;
+    document.querySelectorAll('[data-command]').forEach(button => { button.disabled = !engine || !running; });
+    if (engine && running) frame = requestAnimationFrame(() => { frame = render(); });
+  }
+}
+document.querySelectorAll('[data-visualizer]').forEach(button => button.addEventListener('click', () => selectVisualizer(button.dataset.visualizer)));
+await selectVisualizer('music');
 window.addEventListener('pagehide', () => { stopAudio(); audioContext?.suspend(); });

@@ -24,7 +24,7 @@ class MachO:
         self.sha256 = hashlib.sha256(raw).hexdigest()
         if raw[:4] == b'\xca\xfe\xba\xbe':
             count = struct.unpack_from('>I', raw, 4)[0]
-            wanted = 2 if architecture == 'arm64e' else 12
+            wanted = {'arm64': 0, 'arm64e': 2, 'arm64e.x1': 12}[architecture]
             matches = []
             for index in range(count):
                 cpu, subtype, offset, size, _ = struct.unpack_from('>5I', raw, 8 + index * 20)
@@ -56,6 +56,79 @@ class MachO:
             position += size
         self.base = next(va for name, va, *_ in self.segments if name == '__TEXT')
         self.code = next((va, va + size) for seg, sect, va, size in self.sections if (seg, sect) == ('__TEXT', '__text'))
+
+    def legacy_bindings(self):
+        """Decode bind opcodes when a Mach-O predates chained fixups."""
+        position = 32
+        info = None
+        for _ in range(struct.unpack_from('<I', self.data, 16)[0]):
+            command, size = struct.unpack_from('<II', self.data, position)
+            if command in (0x22, 0x80000022):
+                info = struct.unpack_from('<12I', self.data, position)
+            position += size
+        if info is None:
+            return None
+        bindings = {}
+        # dyld_info on macOS 27.2 prints wrong symbol names for G-Force's four
+        # weak binds, overwriting operator new/delete with Foundation objects.
+        # Decode the stream's own names instead; native dladdr confirms them.
+        for start, size, lazy in [(info[4], info[5], False), (info[6], info[7], False), (info[8], info[9], True)]:
+            data = self.data[start:start + size]
+            cursor, segment, offset, symbol, addend, kind = 0, 0, 0, '', 0, 1
+
+            def leb(signed=False):
+                nonlocal cursor
+                value, shift = 0, 0
+                while True:
+                    byte = data[cursor]; cursor += 1
+                    value |= (byte & 127) << shift
+                    shift += 7
+                    if not byte & 128:
+                        return value - (1 << shift) if signed and byte & 64 else value
+
+            def bind():
+                if kind != 1 or addend:
+                    raise ValueError('Unsupported legacy bind type or addend')
+                # Linkers encode backwards address deltas as wrapping uint64
+                # ULEBs. Match dyld's arithmetic before indexing the segment.
+                address = self.segments[segment][1] + (offset & 0xffffffffffffffff)
+                bindings[address] = 'import/' + symbol
+
+            while cursor < len(data):
+                byte = data[cursor]; cursor += 1
+                opcode, immediate = byte & 240, byte & 15
+                if opcode == 0:
+                    if not lazy:
+                        break
+                    segment, offset, symbol, addend, kind = 0, 0, '', 0, 1
+                elif opcode in (0x10, 0x30):
+                    pass  # Library ordinals do not change a symbol's host ABI.
+                elif opcode == 0x20:
+                    leb()
+                elif opcode == 0x40:
+                    end = data.index(0, cursor)
+                    symbol = data[cursor:end].decode(); cursor = end + 1
+                elif opcode == 0x50:
+                    kind = immediate
+                elif opcode == 0x60:
+                    addend = leb(True)
+                elif opcode == 0x70:
+                    segment, offset = immediate, leb()
+                elif opcode == 0x80:
+                    offset += leb()
+                elif opcode == 0x90:
+                    bind(); offset += 8
+                elif opcode == 0xa0:
+                    bind(); offset += leb() + 8
+                elif opcode == 0xb0:
+                    bind(); offset += immediate * 8 + 8
+                elif opcode == 0xc0:
+                    count, skip = leb(), leb()
+                    for _ in range(count):
+                        bind(); offset += skip + 8
+                else:
+                    raise ValueError(f'Unsupported legacy bind opcode {opcode:#x}')
+        return bindings
 
     def offset(self, address):
         for _, va, _, offset, size in self.segments:
@@ -103,7 +176,7 @@ def command_output(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary', nargs='?', type=Path, default=DEFAULT_BINARY)
-    parser.add_argument('--arch', choices=['arm64e', 'arm64e.x1'], default='arm64e')
+    parser.add_argument('--arch', choices=['arm64', 'arm64e', 'arm64e.x1'], default='arm64e')
     parser.add_argument('--output', type=Path, default=Path('local/music'))
     parser.add_argument('--sample', type=Path)
     parser.add_argument('--address', action='append', default=[], help='Image-relative offset to inspect (repeatable)')
@@ -119,7 +192,9 @@ def main():
         (args.output / (mode.replace('_', '-') + '.txt')).write_text(products[mode])
     fixups, reverse = {}, defaultdict(list)
     for line in products['fixups'].splitlines():
-        match = re.search(r'(0x[0-9A-Fa-f]+)\s+((?:auth-)?(?:rebase|bind))\s+(.+)', line)
+        # Older ARM64 bundles use lazy symbol pointers instead of chained
+        # authenticated imports. Both need the same host binding in WebAssembly.
+        match = re.search(r'(0x[0-9A-Fa-f]+)\s+((?:(?:auth|lazy)-)?(?:rebase|bind))\s+(.+)', line)
         if not match:
             continue
         source, kind, target = int(match[1], 16), match[2], match[3]
@@ -127,6 +202,11 @@ def main():
             target = int(target.split()[0], 16)
             reverse[target].append(source)
         fixups[source] = target
+
+    legacy = image.legacy_bindings()
+    if legacy is not None:
+        fixups = {address: target for address, target in fixups.items() if isinstance(target, int)}
+        fixups.update(legacy)
 
     if args.image:
         # A flat interpreter needs the same segment layout and rebased pointers

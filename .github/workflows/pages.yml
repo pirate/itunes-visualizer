@@ -25,14 +25,15 @@ jobs:
           node-version: 22
       - name: Install portable ARM64 compiler
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
-      - name: Build original Music player
+      - name: Build visualizers
         run: npm run build
       - name: Check browser modules
         run: |
           node --check app.js
           node --check audio-worklet.js
           node --check public/music/load.js
-      - name: Exercise original Music code
+          node --check public/gforce/load.js
+      - name: Exercise original visualizer code
         run: npm test
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

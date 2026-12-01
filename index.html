@@ -15,12 +15,17 @@
   </header>
   <main>
     <div class="introduction">
-      <p>iTunes Classic Visualizer turns music into animated shapes, trails, and colors. Apple first shipped it with iTunes in 2001, based on Andy O’Meara’s G-Force. This version runs the Classic Visualizer from Music.app in your browser.</p>
+      <p>iTunes Classic Visualizer turns music into animated shapes, trails, and colors. Apple first shipped it with iTunes in 2001, based on Andy O’Meara’s G-Force. Choose the Classic Visualizer from Music.app or G-Force 5.9.8 to run in your browser.</p>
       <p>Play the radio, open an audio file, or use your microphone. Change the shape, motion, and palette with the controls below, or press H for keyboard shortcuts.</p>
+    </div>
+    <div class="visualizer-controls" role="group" aria-label="Visualizer version">
+      <button data-visualizer="music" aria-pressed="true">Music.app Classic</button>
+      <button data-visualizer="gforce" aria-pressed="false">G-Force 5.9.8</button>
     </div>
     <section id="player" aria-label="Visualizer">
       <div id="screen" tabindex="0" aria-label="iTunes Classic Visualizer. Press H for keyboard shortcuts.">
         <canvas id="canvas" width="800" height="480"></canvas>
+        <canvas id="gforce-canvas" width="800" height="480" hidden></canvas>
         <canvas id="overlay" width="800" height="480" aria-hidden="true"></canvas>
         <div id="loading" role="status">Loading Classic Visualizer…</div>
         <div id="toast" role="status" hidden></div>

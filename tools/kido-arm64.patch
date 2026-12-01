@@ -76,7 +76,7 @@ index 3ba35bb..9ec8f88 100644
                      return;
                  }
 diff --git a/crates/arm64-core/src/exec_fp.rs b/crates/arm64-core/src/exec_fp.rs
-index 31ecb26..28e81ef 100644
+index 31ecb26..da180d7 100644
 --- a/crates/arm64-core/src/exec_fp.rs
 +++ b/crates/arm64-core/src/exec_fp.rs
 @@ -1,20 +1,32 @@
@@ -112,7 +112,44 @@ index 31ecb26..28e81ef 100644
      if (insn & 0x1E00_0000) == 0x0E00_0000 || (insn & 0xDE00_0000) == 0x5E00_0000 {
          exec_advsimd(cpu, insn);
          return;
-@@ -1874,20 +1886,51 @@ fn exec_advsimd_two_reg_misc(cpu: &mut Cpu, insn: u32) {
+@@ -1251,15 +1263,36 @@ fn exec_advsimd(cpu: &mut Cpu, insn: u32) {
+     // 11. AdvSIMD Scalar Three Same / Pairwise (e.g. ADDP Dd, Vn.2D): 0 1 U 11110 size 1 Rm opcode 1 Rn Rd
+     if (insn & 0xDF20_0400) == 0x5E20_0400 {
+         let size = (insn >> 22) & 3;
+         let rm = ((insn >> 16) & 0x1F) as usize;
+         let opcode = (insn >> 11) & 0x1F;
++        // SQADD/UQADD/SQSUB/UQSUB saturate at the selected lane width and
++        // accumulate FPSR.QC. Original libm uses SQSUB on double bit patterns;
++        // wrapping integer subtraction changes expm1 at range boundaries.
++        if opcode == 0b00001 || opcode == 0b00101 {
++            let esize = 8u32 << size;
++            let mask = (1u128 << esize) - 1;
++            let lane = |value: u128| -> i128 {
++                if u { (value & mask) as i128 }
++                else { (((value & mask) << (128 - esize)) as i128) >> (128 - esize) }
++            };
++            let a = lane(cpu.v[rn]);
++            let b = lane(cpu.v[rm]);
++            let result = if opcode == 0b00101 { a - b } else { a + b };
++            let (minimum, maximum) = if u { (0, mask as i128) }
++                else { (-(1i128 << (esize - 1)), (1i128 << (esize - 1)) - 1) };
++            let saturated = result.clamp(minimum, maximum);
++            if saturated != result { cpu.fpsr |= 1 << 27; }
++            cpu.v[rd] = (saturated as u128) & mask;
++            cpu.pc = cpu.pc.wrapping_add(4);
++            return;
++        }
+         // Scalar FABD: U=1, size=0b10 (S) or 0b11 (D), opcode=0b11010
+         if u && opcode == 0b11010 && (size == 2 || size == 3) {
+             let res: u64 = if size == 2 {
+                 let a = f32::from_bits(cpu.v[rn] as u32);
+                 let b = f32::from_bits(cpu.v[rm] as u32);
+                 (a - b).abs().to_bits() as u64
+             } else {
+                 let a = f64::from_bits(cpu.v[rn] as u64);
+                 let b = f64::from_bits(cpu.v[rm] as u64);
+                 (a - b).abs().to_bits()
+@@ -1874,20 +1907,51 @@ fn exec_advsimd_two_reg_misc(cpu: &mut Cpu, insn: u32) {
              let mut res = if q { cpu.v[rd] & (u64::MAX as u128) } else { 0u128 };
              let base = if q { count } else { 0 };
              for i in 0..count {
@@ -165,10 +202,10 @@ index 31ecb26..28e81ef 100644
                  let v = get_lane(cpu.v[rn], src_esize, base + i) << src_esize;
                  res = set_lane(res, dst_esize, i, v);
 diff --git a/crates/arm64-core/src/tests.rs b/crates/arm64-core/src/tests.rs
-index 07831f8..ca17e72 100644
+index 07831f8..53ae837 100644
 --- a/crates/arm64-core/src/tests.rs
 +++ b/crates/arm64-core/src/tests.rs
-@@ -960,10 +960,94 @@ fn test_pac_branch_and_return_passthrough() {
+@@ -960,10 +960,125 @@ fn test_pac_branch_and_return_passthrough() {
  
      // entry: retaa -> jumps to x30 (target)
      bus.write_insns(entry, &[0xD65F_0BFF]);
@@ -262,4 +299,35 @@ index 07831f8..ca17e72 100644
 +    assert_eq!(out.reason, ExitReason::StepLimit);
 +    assert_eq!(cpu.v[4], expected);
 +    assert_eq!(cpu.v[0], expected);
++}
++
++#[test]
++fn test_scalar_saturating_add_subtract() {
++    let mut bus = TestBus::new(0x10000);
++    let mut cpu = Cpu::new();
++    let entry = TEST_RAM_BASE + 0x1000;
++    // Exercise every scalar lane width and both signedness variants. Source
++    // aliases destination, as in the original expm1 SQSUB D1,D1,D3.
++    for size in 0..4u32 {
++        let bits = 8u32 << size;
++        let mask = (1u128 << bits) - 1;
++        for (unsigned, subtract, a, b, expected, clipped) in [
++            (false, true, (1u128 << (bits - 1)) - 1, mask, (1u128 << (bits - 1)) - 1, true),
++            (false, true, 1u128 << (bits - 1), 1, 1u128 << (bits - 1), true),
++            (true, true, 0, 1, 0, true),
++            (true, false, mask, 1, mask, true),
++            (false, false, 10, 5, 15, false),
++            (false, true, 10, 5, 5, false),
++        ] {
++            cpu.pc = entry; cpu.fpsr = 0;
++            cpu.v[1] = a | (!mask); cpu.v[3] = b;
++            let insn = 0x5e200400 | ((unsigned as u32) << 29) | (size << 22)
++                | (3 << 16) | ((if subtract { 5 } else { 1 }) << 11) | (1 << 5) | 1;
++            bus.write_insns(entry, &[insn]);
++            let out = cpu.step_batch(&mut bus, 1);
++            assert_eq!(out.reason, ExitReason::StepLimit);
++            assert_eq!(cpu.v[1], expected);
++            assert_eq!(cpu.fpsr & (1 << 27) != 0, clipped);
++        }
++    }
 +}

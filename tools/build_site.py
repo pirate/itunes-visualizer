@@ -15,6 +15,8 @@ digest = hashlib.sha256()
 for name in ("app.js", "audio-worklet.js", "style.css", "index.html", "public/music/SHA256SUMS"):
     digest.update(name.encode())
     digest.update((root / name).read_bytes())
+if (root / 'public/gforce/SHA256SUMS').exists():
+    digest.update((root / 'public/gforce/SHA256SUMS').read_bytes())
 revision = f"{commit}-{digest.hexdigest()[:12]}"
 output.mkdir(exist_ok=True)
 for name in ("index.html", "app.js", "audio-worklet.js", "style.css", "NOTICE"):
@@ -29,6 +31,7 @@ for name in ("app.js", "style.css"):
 (output / "index.html").write_text(index)
 app = (output / "app.js").read_text()
 app = app.replace("'./music/load.js'", f"'./music/load.js?v={revision}'")
+app = app.replace("'./gforce/load.js'", f"'./gforce/load.js?v={revision}'")
 app = app.replace("'./audio-worklet.js'", f"'./audio-worklet.js?v={revision}'")
 (output / "app.js").write_text(app)
 print(f"Packaged {revision} in {output}")

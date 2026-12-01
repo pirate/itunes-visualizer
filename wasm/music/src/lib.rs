@@ -4,6 +4,8 @@
 //! segments, resolves imports, and supplies the original function's ABI/state.
 use kido_arm64_core::{Cpu, CpuSnapshot, ExitReason, GicV2, SystemBus};
 use std::sync::{Mutex, OnceLock};
+use std::collections::BTreeMap;
+mod gforce;
 
 const BASE: u64 = 0x1_0000_0000;
 struct Segment { base: u64, bytes: Vec<u8> }
@@ -44,7 +46,8 @@ impl SystemBus for Memory {
         self.fault = address; self.faulted = true;
     }
 }
-struct Machine { cpu: Cpu, memory: Memory, saved: Vec<CpuSnapshot> }
+struct ThreadSnapshot { cpu: CpuSnapshot, saved: Vec<CpuSnapshot> }
+struct Machine { cpu: Cpu, memory: Memory, saved: Vec<CpuSnapshot>, slots: BTreeMap<u32, ThreadSnapshot> }
 static MACHINE: OnceLock<Mutex<Machine>> = OnceLock::new();
 fn machine() -> &'static Mutex<Machine> { MACHINE.get().expect("call init first") }
 
@@ -53,7 +56,7 @@ pub extern "C" fn init(bytes: u32) -> u32 {
     // A stable allocation allows JS to copy the locally extracted image directly
     // into WASM memory; it is never resized while CPU pointers reference it.
     if bytes == 0 || bytes > 256 * 1024 * 1024 { return 0; }
-    let value = Machine { cpu: Cpu::new(), saved: Vec::new(), memory: Memory { bytes: vec![0; bytes as usize], segments: Vec::new(), gic: GicV2::new(), fault: 0, faulted: false } };
+    let value = Machine { cpu: Cpu::new(), saved: Vec::new(), slots: BTreeMap::new(), memory: Memory { bytes: vec![0; bytes as usize], segments: Vec::new(), gic: GicV2::new(), fault: 0, faulted: false } };
     if MACHINE.set(Mutex::new(value)).is_err() { return 0; }
     1
 }
@@ -118,6 +121,37 @@ pub extern "C" fn restore_cpu() -> u32 {
         1
     } else { 0 }
 }
+/// Reusable architectural contexts let cooperative pthreads share RAM without
+/// overwriting one another's registers or nested native-callback snapshots.
+/// Existing save_cpu/restore_cpu remain an independent LIFO API within a slot.
+#[no_mangle]
+pub extern "C" fn cpu_save_slot(slot: u32) -> u32 {
+    let mut state = machine().lock().unwrap();
+    if !state.slots.contains_key(&slot) && state.slots.len() >= 256 { return 0; }
+    let snapshot = ThreadSnapshot { cpu: state.cpu.snapshot(), saved: state.saved.clone() };
+    state.slots.insert(slot, snapshot);
+    1
+}
+#[no_mangle]
+pub extern "C" fn cpu_restore_slot(slot: u32) -> u32 {
+    let mut state = machine().lock().unwrap();
+    let Some(snapshot) = state.slots.get(&slot) else { return 0; };
+    let mut cpu = snapshot.cpu.clone();
+    // A context switch may invalidate ARM's local exclusive reservation. Other
+    // pthreads share RAM, so an interrupted LDXR/STXR must retry rather than
+    // incorrectly succeeding after another thread modified the same location.
+    cpu.excl.valid = false;
+    let saved = snapshot.saved.clone();
+    state.cpu.restore(cpu);
+    state.saved = saved;
+    state.memory.fault = 0;
+    state.memory.faulted = false;
+    1
+}
+#[no_mangle]
+pub extern "C" fn cpu_drop_slot(slot: u32) -> u32 {
+    machine().lock().unwrap().slots.remove(&slot).is_some() as u32
+}
 #[no_mangle]
 pub extern "C" fn get_sp() -> u64 { machine().lock().unwrap().cpu.read_sp() }
 
@@ -174,3 +208,35 @@ pub extern "C" fn run_until_import(stop_pc: u64, import_start: u64, import_end: 
 /// twice in rare tie cases, whereas the interpreter itself uses mul_add.
 #[no_mangle]
 pub extern "C" fn fma_f32(a: f32, b: f32, c: f32) -> f32 { a.mul_add(b, c) }
+
+#[cfg(test)]
+mod context_tests {
+    use super::*;
+    #[test]
+    fn reusable_slots_keep_registers_and_nested_callbacks_independent() {
+        assert_eq!(init(4 * 1024 * 1024), 1);
+        reset(BASE + 4, BASE + 0x1000, BASE + 0x2000);
+        set_x(19, 42); set_v(3, 0x1234, 0x5678);
+        assert_eq!(save_cpu(), 1);
+        set_x(19, 99);
+        assert_eq!(cpu_save_slot(7), 1);
+        reset(BASE + 8, BASE + 0x3000, BASE + 0x4000);
+        set_x(19, 777); set_v(3, 0, 0);
+        assert_eq!(cpu_save_slot(8), 1);
+        for _ in 0..2 {
+            assert_eq!(cpu_restore_slot(7), 1);
+            assert_eq!(get_x(19), 99);
+            assert_eq!(get_sp(), BASE + 0x1000);
+            assert_eq!(get_v_low(3), 0x1234);
+            assert_eq!(get_v_high(3), 0x5678);
+            assert_eq!(restore_cpu(), 1);
+            assert_eq!(get_x(19), 42);
+            assert_eq!(cpu_restore_slot(8), 1);
+            assert_eq!(get_x(19), 777);
+            assert_eq!(get_sp(), BASE + 0x3000);
+        }
+        assert_eq!(cpu_drop_slot(7), 1);
+        assert_eq!(cpu_restore_slot(7), 0);
+        assert_eq!(cpu_restore_slot(8), 1);
+    }
+}
