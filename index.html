@@ -4,14 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#111114">
+
   <title>iTunes Classic Visualizer</title>
-  <meta name="description" content="iTunes Classic Visualizer, running in your browser.">
+  <meta name="description" content="Play the original iTunes Classic Visualizer and G-Force 5.9.8 in your browser with internet radio, an audio file, or your microphone. Explore their history and source.">
+  <meta name="author" content="Nick Sweeting">
+  <link rel="canonical" href="https://pirate.github.io/itunes-visualizer/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="iTunes Classic Visualizer">
+  <meta property="og:title" content="iTunes Classic Visualizer">
+  <meta property="og:url" content="https://pirate.github.io/itunes-visualizer/">
+  <meta property="og:description" content="Play the original iTunes Classic Visualizer and G-Force 5.9.8 in your browser with internet radio, an audio file, or your microphone. Explore their history and source.">
+  <meta property="og:image" content="https://pirate.github.io/itunes-visualizer/assets/share.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Colorful waves from the iTunes Classic Visualizer reacting to music">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="iTunes Classic Visualizer">
+  <meta name="twitter:description" content="Play the original iTunes Classic Visualizer and G-Force 5.9.8 in your browser with internet radio, an audio file, or your microphone. Explore their history and source.">
+  <meta name="twitter:image" content="https://pirate.github.io/itunes-visualizer/assets/share.jpg">
+  <meta name="twitter:image:alt" content="Colorful waves from the iTunes Classic Visualizer reacting to music">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "iTunes Classic Visualizer", "url": "https://pirate.github.io/itunes-visualizer/", "description": "Play the original iTunes Classic Visualizer and G-Force 5.9.8 in your browser with internet radio, an audio file, or your microphone. Explore their history and source.", "image": "https://pirate.github.io/itunes-visualizer/assets/share.jpg", "applicationCategory": "MultimediaApplication", "author": {"@type": "Person", "name": "Nick Sweeting", "url": "https://github.com/pirate"}, "sameAs": "https://github.com/pirate/itunes-visualizer"}</script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
     <a class="title" href="./">iTunes Classic Visualizer</a>
-    <nav><a href="#history">History</a><a href="https://github.com/pirate/itunes-visualizer">Source</a></nav>
+    <nav aria-label="Main"><a href="#history">History</a><a href="https://github.com/pirate/itunes-visualizer">Source</a></nav>
   </header>
   <main>
     <div class="introduction">
@@ -24,8 +43,8 @@
     </div>
     <section id="player" aria-label="Visualizer">
       <div id="screen" tabindex="0" aria-label="iTunes Classic Visualizer. Press H for keyboard shortcuts.">
-        <canvas id="canvas" width="800" height="480"></canvas>
-        <canvas id="gforce-canvas" width="800" height="480" hidden></canvas>
+        <canvas aria-label="Music.app Classic visualization" id="canvas" width="800" height="480"></canvas>
+        <canvas aria-label="G-Force visualization" id="gforce-canvas" width="800" height="480" hidden></canvas>
         <canvas id="overlay" width="800" height="480" aria-hidden="true"></canvas>
         <div id="loading" role="status">Loading Classic Visualizer…</div>
         <div id="toast" role="status" hidden></div>
@@ -57,7 +76,19 @@
       <p><a href="https://github.com/pirate/itunes-visualizer#readme">Read the history and the code walkthrough</a> · <a href="https://www.soundspectrum.com/about.html">SoundSpectrum</a> · <a href="https://radioparadise.com/">Radio Paradise</a></p>
     </article>
   </main>
-  <footer>G-Force by Andy O’Meara. Classic Visualizer from Apple Music. <a href="https://github.com/pirate/itunes-visualizer">Browser port source</a>.</footer>
+  <footer><button type="button" class="project-trigger" popovertarget="project-links" title="Source and related projects" aria-label="G-Force by Andy O’Meara. — source and related projects">G-Force by Andy O’Meara.</button> Classic Visualizer from Apple Music. <a href="https://github.com/pirate/itunes-visualizer">Browser port source</a>.</footer>
   <script type="module" src="app.js"></script>
+<nav id="project-links" popover aria-label="Source and related projects">
+  <strong>Source and related projects</strong>
+  <a href="https://github.com/pirate/itunes-visualizer">iTunes Classic Visualizer on GitHub</a>
+  <a href="https://github.com/pirate">Nick Sweeting on GitHub</a>
+  <a href="https://pirate.github.io/mac-hardware-toys/">Mac Hardware Toys</a>
+  <a href="https://pirate.github.io/soundview/">soundview</a>
+  <a href="https://pirate.github.io/unkernel-compose/">unkernel-compose</a>
+  <a href="https://github.com/kido-sh/kido-wasm">kido-wasm</a>
+  <a href="https://github.com/Libvisual/libvisual">Libvisual</a>
+  <a href="https://www.soundspectrum.com/">SoundSpectrum</a>
+  <button type="button" popovertarget="project-links" popovertargetaction="hide">Close</button>
+</nav>
 </body>
 </html>
