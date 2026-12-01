@@ -17,6 +17,9 @@ let objectURL, latestAudio, sourceGeneration = 0, toastTimer;
 let desiredSize, running = true;
 let fullscreenOperation;
 const backingScale = window.devicePixelRatio || 1;
+// Classic runs several full-image passes per frame. Use logical pixels for
+// those passes and keep its native text overlay at the display's backing scale.
+const musicScale = Math.min(1, backingScale);
 // Keep standard timing entries available to browser profiling tools without
 // adding a second FPS display or retaining an unbounded performance timeline.
 const frameTimings = window.visualizerFrames = [];
@@ -115,7 +118,7 @@ for (const [browserType, type] of [['mousedown', 'pointerdown'], ['mouseup', 'po
 gforceCanvas.addEventListener('contextmenu', event => event.preventDefault());
 
 async function setupAudio() {
-  audioContext ??= new AudioContext();
+  audioContext ??= new AudioContext({latencyHint: 'interactive'});
   // Resume inside the initiating user gesture, before awaiting module loading.
   const resumed = audioContext.resume();
   audioSetup ??= (async () => {
@@ -131,7 +134,16 @@ async function setupAudio() {
       // than an audio quantum. A backlog would make the picture lag the music.
       if (data.generation === sourceGeneration) {
         if (visualizer === 'gforce' && engine && !switching) engine.audio(data.samples, {sampleRate: audioContext.sampleRate});
-        else latestAudio = data.samples;
+        else {
+          latestAudio = data.samples;
+          // A numeric frame is a pending animation callback. Start Classic on
+          // this PCM block immediately. While a draw is in flight its promise
+          // occupies the same slot, so later blocks only replace latestAudio.
+          if (visualizer === 'music' && running && !switching && !document.hidden && typeof frame === 'number') {
+            cancelAnimationFrame(frame);
+            frame = render();
+          }
+        }
       }
     };
   })().catch(error => { audioSetup = undefined; throw error; });
@@ -224,8 +236,11 @@ function measure() {
 function sizeCanvases({ width, height }) {
   // AppKit separates logical view coordinates from drawable pixels. Preserve
   // that distinction so native 14-point text remains 14 CSS pixels at any size.
-  canvas.width = overlay.width = Math.round(width * backingScale);
-  canvas.height = overlay.height = Math.round(height * backingScale);
+  const scale = visualizer === 'music' ? musicScale : backingScale;
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  overlay.width = Math.round(width * backingScale);
+  overlay.height = Math.round(height * backingScale);
 }
 function failVisualizer() {
   running = false;
@@ -244,7 +259,8 @@ async function render() {
     if (!document.hidden) {
       const started = performance.now();
       const { width, height } = desiredSize;
-      if (canvas.width !== Math.round(width * backingScale) || canvas.height !== Math.round(height * backingScale)) {
+      const scale = visualizer === 'music' ? musicScale : backingScale;
+      if (canvas.width !== Math.round(width * scale) || canvas.height !== Math.round(height * scale)) {
         sizeCanvases(desiredSize);
         await engine.resize(visualizer === 'gforce' ? canvas.width : width, visualizer === 'gforce' ? canvas.height : height);
       }
@@ -316,11 +332,12 @@ async function selectVisualizer(name) {
           // G-Force creates its font atlas on the first draw. Keep the loading
           // state until that frame succeeds, before replacing the active view.
           await next.tick();
-        } else next = await createVisualizer(musicCanvas, {...desiredSize, scale: backingScale});
+        } else next = await createVisualizer(musicCanvas, {...desiredSize, scale: musicScale});
       }
       loadingEngine = next;
       const nextCanvas = target === 'gforce' ? gforceCanvas : musicCanvas;
-      const width = Math.round(desiredSize.width * backingScale), height = Math.round(desiredSize.height * backingScale);
+      const scale = target === 'music' ? musicScale : backingScale;
+      const width = Math.round(desiredSize.width * scale), height = Math.round(desiredSize.height * scale);
       // A newly created engine is already attached at this size. Detaching it
       // immediately would discard its first frame and restart drawable setup.
       if (nextCanvas.width !== width || nextCanvas.height !== height) {
@@ -330,7 +347,8 @@ async function selectVisualizer(name) {
       engines.set(target, next); loadingEngine = undefined;
       engine = next; visualizer = target; canvas = nextCanvas;
       musicCanvas.hidden = target !== 'music'; gforceCanvas.hidden = target !== 'gforce'; overlay.hidden = target !== 'music';
-      overlay.width = width; overlay.height = height;
+      overlay.width = Math.round(desiredSize.width * backingScale);
+      overlay.height = Math.round(desiredSize.height * backingScale);
       engine.resetAudio?.();
       latestAudio = undefined; frameTimings.length = 0; updateControls();
       running = true;
