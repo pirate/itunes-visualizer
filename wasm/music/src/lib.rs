@@ -207,7 +207,14 @@ pub extern "C" fn run_until_import(stop_pc: u64, import_start: u64, import_end: 
 /// evaluated outside the instruction loop. JavaScript multiply-plus-add rounds
 /// twice in rare tie cases, whereas the interpreter itself uses mul_add.
 #[no_mangle]
-pub extern "C" fn fma_f32(a: f32, b: f32, c: f32) -> f32 { a.mul_add(b, c) }
+pub extern "C" fn fma_f32(a: f32, b: f32, c: f32) -> f32 {
+    let result = a.mul_add(b, c);
+    if !result.is_nan() { return result; }
+    // The same original FMADD must preserve ARM NaN priority/default bits on
+    // x86 WASM hosts too; finite calls keep the existing inexpensive path.
+    let mut state = machine().lock().unwrap();
+    f32::from_bits(kido_arm64_core::exec_fp::fp_madd_f32(&mut state.cpu, a, b, c))
+}
 
 #[cfg(test)]
 mod context_tests {

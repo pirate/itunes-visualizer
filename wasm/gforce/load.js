@@ -8,6 +8,7 @@ import { installWebGL } from './webgl.js';
 import { installColorizer } from './colorizer.js';
 import { installPixels } from './pixels.js';
 import { installMatrixOperations } from './matrix.js';
+import { installFieldOperations } from './field.js';
 import { installRemap } from './remap.js';
 import { installPalette } from './palette.js';
 import { installGraphicsQualityDefault } from './quality.js';
@@ -50,6 +51,7 @@ export async function createVisualizer(canvas, {baseURL = new URL('./', import.m
   const threads = installThreads(runtime, {objc});
   const pixels = await installPixels(runtime);
   const matrix = installMatrixOperations(runtime, math, bindFunction);
+  const field = installFieldOperations(runtime, math);
   const remap = await installRemap(runtime);
   const palette = await installPalette(runtime);
   canvas.width = width; canvas.height = height;
@@ -142,7 +144,11 @@ export async function createVisualizer(canvas, {baseURL = new URL('./', import.m
       rt.writeFloat(canvas.height / scale - events.position.y, 1, true);
     });
     return {
-      runtime, objc, filesystem, threads, renderer, pixels, math, matrix, remap, palette, colorizer,
+      runtime, objc, filesystem, threads, renderer, pixels, math, matrix, field, remap, palette, colorizer,
+      // The initial Draw builds fonts and Python state before a usable field
+      // exists. Feedback processing marks actual image rendering, including
+      // the original fallback for layouts outside the accelerated path.
+      get ready() { return remap.calls + remap.fallback > 0; },
       audio(samples, {sampleRate = 48000} = {}) {
         audioRate = sampleRate;
         audioBlocks.push({samples, sampleRate}); queuedFrames += samples.length / 2;
@@ -168,10 +174,10 @@ export async function createVisualizer(canvas, {baseURL = new URL('./', import.m
       async dispose() {
         await invoke(0x78, [handle]); await invoke(0x68, [handle]);
         await rt.callAsync(BigInt(manifest.entrypoints.ReleaseSSVisualAPI), [api]);
-        await input.dispose(); await storage.flush(filesystem); threads.close(); renderer.dispose();
+        await input.dispose(); await storage.flush(filesystem); threads.close(); field.dispose(); renderer.dispose();
       },
     };
-  } catch (error) { threads.close(); renderer.dispose(); throw error; }
+  } catch (error) { threads.close(); field.dispose(); renderer.dispose(); throw error; }
 }
 
 /** NSView backing conversion used by the original Standalone Retina path. */

@@ -258,6 +258,7 @@ async function render() {
       // PCM conversion and Accelerate FFT run inside engine.audio; the browser
       // supplies no spectrum, waveform formulas, or effect-selection logic.
       if (await engine.tick()) {
+        if (engine.ready !== false) $('#loading').hidden = true;
         if (visualizer === 'music') {
           engine.objc.layoutLayers(engine.host.layer);
           await engine.overlays(engine.host.layer);
@@ -334,7 +335,9 @@ async function selectVisualizer(name) {
       latestAudio = undefined; frameTimings.length = 0; updateControls();
       running = true;
     }
-    running = true; $('#loading').hidden = true;
+    // G-Force's first Draw only constructs its font atlas. Keep the existing
+    // loading message until its first FlowField has produced an image.
+    running = true; $('#loading').hidden = engine.ready !== false;
   } catch (error) {
     if (loadingTarget) engines.delete(loadingTarget);
     loadingEngine?.threads?.close();

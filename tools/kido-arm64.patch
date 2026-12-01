@@ -3,14 +3,14 @@ index 16c9567..8b535cc 100644
 --- a/crates/arm64-core/src/cpu.rs
 +++ b/crates/arm64-core/src/cpu.rs
 @@ -344,32 +344,42 @@ impl Cpu {
- 
+
      #[inline]
      pub fn record_undef(&mut self, pc: u64, insn: u32) {
          if self.undef_log.len() < 64 && !self.undef_log.iter().any(|&(_, i)| i == insn) {
              self.undef_log.push((pc, insn));
          }
      }
- 
+
      /// Execute up to `max_steps` instructions, updating timer/GIC periodically.
      pub fn step_batch<B: SystemBus>(&mut self, bus: &mut B, max_steps: u64) -> StepOutcome {
 +        self.step_batch_until(bus, max_steps, |_, _| false)
@@ -28,11 +28,11 @@ index 16c9567..8b535cc 100644
                  reason,
              };
          }
- 
+
          let start_count = self.insn_count;
          let target_count = start_count.saturating_add(max_steps);
          let mut check_countdown: u32 = 1;
- 
+
          while self.insn_count < target_count {
 +            if stop(self, bus) { break; }
              if let Some(reason) = self.halt_reason.clone() {
@@ -41,7 +41,7 @@ index 16c9567..8b535cc 100644
                      reason,
                  };
              }
- 
+
              check_countdown -= 1;
              if check_countdown == 0 {
                  check_countdown = 64;
@@ -76,20 +76,20 @@ index 3ba35bb..9ec8f88 100644
                      return;
                  }
 diff --git a/crates/arm64-core/src/exec_fp.rs b/crates/arm64-core/src/exec_fp.rs
-index 31ecb26..da180d7 100644
+index 31ecb26..070c7be 100644
 --- a/crates/arm64-core/src/exec_fp.rs
 +++ b/crates/arm64-core/src/exec_fp.rs
-@@ -1,20 +1,32 @@
+@@ -1,35 +1,97 @@
  use crate::cpu::Cpu;
  use crate::decode::{vfp_expand_imm_f32, vfp_expand_imm_f64};
  use crate::exec::undefined_insn;
- 
+
  /// Execute Data Processing - Scalar Floating-Point and Advanced SIMD (op0 = x111).
  pub fn exec_fp_simd(cpu: &mut Cpu, insn: u32) {
      if cpu.check_fp_trapped() {
          return;
      }
- 
+
 +    // SHA3 EOR3 is also used by libm for combining quadrant/sign masks.
 +    // It operates on all 128 bits and permits any sources to alias Rd.
 +    if (insn & 0xffe0_8000) == 0xce00_0000 {
@@ -107,12 +107,222 @@ index 31ecb26..da180d7 100644
          exec_scalar_fp(cpu, insn);
          return;
      }
- 
+
      // Advanced SIMD Vector (bit[28]==0) and Scalar (bit[31]==0, bit[30]==1, bit[28]==1)
      if (insn & 0x1E00_0000) == 0x0E00_0000 || (insn & 0xDE00_0000) == 0x5E00_0000 {
          exec_advsimd(cpu, insn);
          return;
-@@ -1251,15 +1263,36 @@ fn exec_advsimd(cpu: &mut Cpu, insn: u32) {
+     }
+
+     undefined_insn(cpu, insn);
+ }
+
++// ARM defines a positive default NaN for invalid arithmetic. Rust/WASM may
++// instead inherit x86's negative indefinite NaN; normalize only arithmetic
++// results, not register moves or explicit sign operations. Signaling operands
++// take priority, and quieting retains the selected operand's sign and payload.
++pub fn fp_result_f32(cpu: &mut Cpu, result: u32, operands: &[u32]) -> u32 {
++    if result & 0x7fff_ffff <= 0x7f80_0000 { return result; }
++    let signaling = operands.iter().copied().find(|bits|
++        bits & 0x7fff_ffff > 0x7f80_0000 && bits & 0x0040_0000 == 0);
++    let propagated = signaling.or_else(|| operands.iter().copied()
++        .find(|bits| bits & 0x7fff_ffff > 0x7f80_0000));
++    if signaling.is_some() || propagated.is_none() { cpu.fpsr |= 1; }
++    if cpu.fpcr & (1 << 25) != 0 { return 0x7fc0_0000; }
++    propagated.map_or(0x7fc0_0000, |bits| bits | 0x0040_0000)
++}
++
++fn fp_result_f64(cpu: &mut Cpu, result: u64, operands: &[u64]) -> u64 {
++    if result & 0x7fff_ffff_ffff_ffff <= 0x7ff0_0000_0000_0000 { return result; }
++    let signaling = operands.iter().copied().find(|bits|
++        bits & 0x7fff_ffff_ffff_ffff > 0x7ff0_0000_0000_0000 && bits & 0x0008_0000_0000_0000 == 0);
++    let propagated = signaling.or_else(|| operands.iter().copied()
++        .find(|bits| bits & 0x7fff_ffff_ffff_ffff > 0x7ff0_0000_0000_0000));
++    if signaling.is_some() || propagated.is_none() { cpu.fpsr |= 1; }
++    if cpu.fpcr & (1 << 25) != 0 { return 0x7ff8_0000_0000_0000; }
++    propagated.map_or(0x7ff8_0000_0000_0000, |bits| bits | 0x0008_0000_0000_0000)
++}
++
++pub fn fp_madd_f32(cpu: &mut Cpu, a: f32, b: f32, c: f32) -> u32 {
++    // FPMulAdd's invalid 0*infinity overrides a quiet NaN addend. A
++    // signaling addend still has priority and retains its quieted payload.
++    let c_bits = c.to_bits();
++    let c_signaling = c_bits & 0x7fff_ffff > 0x7f80_0000 && c_bits & 0x0040_0000 == 0;
++    if ((a == 0.0 && b.is_infinite()) || (a.is_infinite() && b == 0.0)) && !c_signaling {
++        cpu.fpsr |= 1;
++        return 0x7fc0_0000;
++    }
++    fp_result_f32(cpu, a.mul_add(b, c).to_bits(), &[c_bits, a.to_bits(), b.to_bits()])
++}
++
++fn fp_madd_f64(cpu: &mut Cpu, a: f64, b: f64, c: f64) -> u64 {
++    // FPMulAdd's invalid 0*infinity overrides a quiet NaN addend. A
++    // signaling addend still has priority and retains its quieted payload.
++    let c_bits = c.to_bits();
++    let c_signaling = c_bits & 0x7fff_ffff_ffff_ffff > 0x7ff0_0000_0000_0000 && c_bits & 0x0008_0000_0000_0000 == 0;
++    if ((a == 0.0 && b.is_infinite()) || (a.is_infinite() && b == 0.0)) && !c_signaling {
++        cpu.fpsr |= 1;
++        return 0x7ff8_0000_0000_0000;
++    }
++    fp_result_f64(cpu, a.mul_add(b, c).to_bits(), &[c_bits, a.to_bits(), b.to_bits()])
++}
++
+ // ============================================================================
+ // Scalar Floating-Point (bits[28:24] == 11110 or 11111)
+ // ============================================================================
+ fn exec_scalar_fp(cpu: &mut Cpu, insn: u32) {
+     let m = (insn >> 31) & 1;
+     let s = (insn >> 29) & 1;
+     let ftype = (insn >> 22) & 3; // 00=f32, 01=f64, 11=f16
+     let bit24 = (insn >> 24) & 1;
+     let bit21 = (insn >> 21) & 1;
+
+@@ -41,38 +103,38 @@ fn exec_scalar_fp(cpu: &mut Cpu, insn: u32) {
+         let o0 = (insn >> 15) & 1;
+         let ra = ((insn >> 10) & 0x1F) as usize;
+         let rn = ((insn >> 5) & 0x1F) as usize;
+         let rd = (insn & 0x1F) as usize;
+         match ftype {
+             0 => {
+                 let a = f32::from_bits(cpu.v[ra] as u32);
+                 let n = f32::from_bits(cpu.v[rn] as u32);
+                 let m = f32::from_bits(cpu.v[rm] as u32);
+                 let r = match (o1, o0) {
+-                    (0, 0) => n.mul_add(m, a),     // FMADD
+-                    (0, 1) => (-n).mul_add(m, a),  // FMSUB
+-                    (1, 0) => (-n).mul_add(m, -a), // FNMADD
+-                    _ => n.mul_add(m, -a),         // FNMSUB
++                    (0, 0) => fp_madd_f32(cpu, n, m, a),
++                    (0, 1) => fp_madd_f32(cpu, -n, m, a),
++                    (1, 0) => fp_madd_f32(cpu, -n, m, -a),
++                    _ => fp_madd_f32(cpu, n, m, -a),
+                 };
+-                cpu.v[rd] = r.to_bits() as u128;
++                cpu.v[rd] = r as u128;
+             }
+             1 => {
+                 let a = f64::from_bits(cpu.v[ra] as u64);
+                 let n = f64::from_bits(cpu.v[rn] as u64);
+                 let m = f64::from_bits(cpu.v[rm] as u64);
+                 let r = match (o1, o0) {
+-                    (0, 0) => n.mul_add(m, a),
+-                    (0, 1) => (-n).mul_add(m, a),
+-                    (1, 0) => (-n).mul_add(m, -a),
+-                    _ => n.mul_add(m, -a),
++                    (0, 0) => fp_madd_f64(cpu, n, m, a),
++                    (0, 1) => fp_madd_f64(cpu, -n, m, a),
++                    (1, 0) => fp_madd_f64(cpu, -n, m, -a),
++                    _ => fp_madd_f64(cpu, n, m, -a),
+                 };
+-                cpu.v[rd] = r.to_bits() as u128;
++                cpu.v[rd] = r as u128;
+             }
+             _ => {
+                 undefined_insn(cpu, insn);
+                 return;
+             }
+         }
+         cpu.pc = cpu.pc.wrapping_add(4);
+         return;
+     }
+
+@@ -91,47 +153,55 @@ fn exec_scalar_fp(cpu: &mut Cpu, insn: u32) {
+                         let b = f32::from_bits(cpu.v[rm] as u32);
+                         let r = match opcode {
+                             0 => a * b,
+                             1 => a / b,
+                             2 => a + b,
+                             3 => a - b,
+                             4 => fp_max_f32(a, b),
+                             5 => fp_min_f32(a, b),
+                             6 => a.max(b),
+                             7 => a.min(b),
+-                            8 => -(a * b),
++                            8 => a * b,
+                             _ => {
+                                 undefined_insn(cpu, insn);
+                                 return;
+                             }
+                         };
+-                        cpu.v[rd] = r.to_bits() as u128;
++                        let bits = if opcode <= 3 || opcode == 8 {
++                            fp_result_f32(cpu, r.to_bits(), &[a.to_bits(), b.to_bits()])
++                        } else { r.to_bits() };
++                        // FNMUL applies FPNeg after the multiply, including NaNs.
++                        cpu.v[rd] = (if opcode == 8 { bits ^ 0x8000_0000 } else { bits }) as u128;
+                     }
+                     1 => {
+                         let a = f64::from_bits(cpu.v[rn] as u64);
+                         let b = f64::from_bits(cpu.v[rm] as u64);
+                         let r = match opcode {
+                             0 => a * b,
+                             1 => a / b,
+                             2 => a + b,
+                             3 => a - b,
+                             4 => fp_max_f64(a, b),
+                             5 => fp_min_f64(a, b),
+                             6 => a.max(b),
+                             7 => a.min(b),
+-                            8 => -(a * b),
++                            8 => a * b,
+                             _ => {
+                                 undefined_insn(cpu, insn);
+                                 return;
+                             }
+                         };
+-                        cpu.v[rd] = r.to_bits() as u128;
++                        let bits = if opcode <= 3 || opcode == 8 {
++                            fp_result_f64(cpu, r.to_bits(), &[a.to_bits(), b.to_bits()])
++                        } else { r.to_bits() };
++                        // FNMUL applies FPNeg after the multiply, including NaNs.
++                        cpu.v[rd] = (if opcode == 8 { bits ^ 0x8000_0000_0000_0000 } else { bits }) as u128;
+                     }
+                     _ => {
+                         undefined_insn(cpu, insn);
+                         return;
+                     }
+                 }
+                 cpu.pc = cpu.pc.wrapping_add(4);
+                 return;
+             }
+             // Floating-point conditional select: FCSEL
+@@ -229,22 +299,28 @@ fn exec_scalar_fp(cpu: &mut Cpu, insn: u32) {
+                     match (ftype, opcode) {
+                         (0, 0b000000) => cpu.v[rd] = (cpu.v[rn] as u32) as u128, // FMOV S
+                         (1, 0b000000) => cpu.v[rd] = (cpu.v[rn] as u64) as u128, // FMOV D
+                         (3, 0b000000) => cpu.v[rd] = (cpu.v[rn] as u16) as u128, // FMOV H
+                         (0, 0b000001) => cpu.v[rd] = ((cpu.v[rn] as u32) & 0x7FFF_FFFF) as u128,
+                         (1, 0b000001) => cpu.v[rd] = ((cpu.v[rn] as u64) & 0x7FFF_FFFF_FFFF_FFFF) as u128,
+                         (3, 0b000001) => cpu.v[rd] = ((cpu.v[rn] as u16) & 0x7FFF) as u128,
+                         (0, 0b000010) => cpu.v[rd] = ((cpu.v[rn] as u32) ^ 0x8000_0000) as u128,
+                         (1, 0b000010) => cpu.v[rd] = ((cpu.v[rn] as u64) ^ 0x8000_0000_0000_0000) as u128,
+                         (3, 0b000010) => cpu.v[rd] = ((cpu.v[rn] as u16) ^ 0x8000) as u128,
+-                        (0, 0b000011) => cpu.v[rd] = f32::from_bits(cpu.v[rn] as u32).sqrt().to_bits() as u128,
+-                        (1, 0b000011) => cpu.v[rd] = f64::from_bits(cpu.v[rn] as u64).sqrt().to_bits() as u128,
++                        (0, 0b000011) => {
++                            let bits = cpu.v[rn] as u32;
++                            cpu.v[rd] = fp_result_f32(cpu, f32::from_bits(bits).sqrt().to_bits(), &[bits]) as u128;
++                        },
++                        (1, 0b000011) => {
++                            let bits = cpu.v[rn] as u64;
++                            cpu.v[rd] = fp_result_f64(cpu, f64::from_bits(bits).sqrt().to_bits(), &[bits]) as u128;
++                        },
+                         (3, 0b000011) => cpu.v[rd] = f32_to_f16(f16_to_f32(cpu.v[rn] as u16).sqrt()) as u128,
+                         // FCVT between f16, f32, and f64
+                         (0, 0b000101) => cpu.v[rd] = (f32::from_bits(cpu.v[rn] as u32) as f64).to_bits() as u128,
+                         (0, 0b000111) => cpu.v[rd] = f32_to_f16(f32::from_bits(cpu.v[rn] as u32)) as u128,
+                         (1, 0b000100) => cpu.v[rd] = (f64::from_bits(cpu.v[rn] as u64) as f32).to_bits() as u128,
+                         (1, 0b000111) => cpu.v[rd] = f64_to_f16(f64::from_bits(cpu.v[rn] as u64)) as u128,
+                         (3, 0b000100) => cpu.v[rd] = f16_to_f32(cpu.v[rn] as u16).to_bits() as u128,
+                         (3, 0b000101) => cpu.v[rd] = (f16_to_f32(cpu.v[rn] as u16) as f64).to_bits() as u128,
+                         // FRINTN/P/M/Z/A/I/X
+                         (0, 0b001000..=0b001111) => {
+@@ -1246,20 +1322,41 @@ fn exec_advsimd(cpu: &mut Cpu, insn: u32) {
+     if (insn & 0xDF00_0400) == 0x5F00_0000 {
+         exec_advsimd_scalar_indexed(cpu, insn);
+         return;
+     }
+
      // 11. AdvSIMD Scalar Three Same / Pairwise (e.g. ADDP Dd, Vn.2D): 0 1 U 11110 size 1 Rm opcode 1 Rn Rd
      if (insn & 0xDF20_0400) == 0x5E20_0400 {
          let size = (insn >> 22) & 3;
@@ -149,7 +359,89 @@ index 31ecb26..da180d7 100644
                  let a = f64::from_bits(cpu.v[rn] as u64);
                  let b = f64::from_bits(cpu.v[rm] as u64);
                  (a - b).abs().to_bits()
-@@ -1874,20 +1907,51 @@ fn exec_advsimd_two_reg_misc(cpu: &mut Cpu, insn: u32) {
+@@ -1519,34 +1616,38 @@ fn exec_advsimd_three_same(cpu: &mut Cpu, insn: u32) {
+                         let r = if (a == 0.0 && b.is_infinite()) || (a.is_infinite() && b == 0.0) {
+                             if a.is_sign_negative() ^ b.is_sign_negative() { -2.0 } else { 2.0 }
+                         } else {
+                             a * b
+                         };
+                         r.to_bits()
+                     }
+                     (true, false, 0b11111) => (a / b).to_bits(),             // FDIV
+                     (false, false, 0b11111) => (2.0f32 - a * b).to_bits(),   // FRECPS
+                     (false, true, 0b11111) => ((3.0f32 - a * b) * 0.5).to_bits(), // FRSQRTS
+-                    (false, false, 0b11001) => a.mul_add(b, d).to_bits(),    // FMLA
+-                    (false, true, 0b11001) => (-a).mul_add(b, d).to_bits(),  // FMLS
++                    (false, false, 0b11001) => fp_madd_f32(cpu, a, b, d),    // FMLA
++                    (false, true, 0b11001) => fp_madd_f32(cpu, -a, b, d),  // FMLS
+                     (false, false, 0b11110) => fp_max_f32(a, b).to_bits(),   // FMAX
+                     (false, true, 0b11110) => fp_min_f32(a, b).to_bits(),    // FMIN
+                     (false, false, 0b11100) => if a == b { u32::MAX } else { 0 }, // FCMEQ
+                     (true, false, 0b11100) => if a >= b { u32::MAX } else { 0 },  // FCMGE
+                     (true, true, 0b11100) => if a > b { u32::MAX } else { 0 },    // FCMGT
+                     (true, false, 0b11101) => if a.abs() >= b.abs() { u32::MAX } else { 0 }, // FACGE
+                     (true, true, 0b11101) => if a.abs() > b.abs() { u32::MAX } else { 0 },   // FACGT
+                     _ => {
+                         undefined_insn(cpu, insn);
+                         return;
+                     }
+                 };
++                let bits = if opcode == 0b11010 || opcode == 0b11011 || (u && opcode == 0b11111) {
++                    let bits = fp_result_f32(cpu, bits, &[a.to_bits(), b.to_bits()]);
++                    if u && is_sub_variant && opcode == 0b11010 { bits & 0x7fff_ffff } else { bits }
++                } else { bits };
+                 out = set_lane(out, 32, i, bits as u64);
+             }
+         } else {
+             for i in 0..2 {
+                 let a = f64::from_bits(get_lane(vn, 64, i));
+                 let b = f64::from_bits(get_lane(vm, 64, i));
+                 let d = f64::from_bits(get_lane(cpu.v[rd], 64, i));
+                 let bits = match (u, is_sub_variant, opcode) {
+                     (false, false, 0b11000) => fp_maxnm_f64(a, b).to_bits(),
+                     (false, true, 0b11000) => fp_minnm_f64(a, b).to_bits(),
+@@ -1558,34 +1659,38 @@ fn exec_advsimd_three_same(cpu: &mut Cpu, insn: u32) {
+                         let r = if (a == 0.0 && b.is_infinite()) || (a.is_infinite() && b == 0.0) {
+                             if a.is_sign_negative() ^ b.is_sign_negative() { -2.0 } else { 2.0 }
+                         } else {
+                             a * b
+                         };
+                         r.to_bits()
+                     }
+                     (true, false, 0b11111) => (a / b).to_bits(),
+                     (false, false, 0b11111) => (2.0f64 - a * b).to_bits(),
+                     (false, true, 0b11111) => ((3.0f64 - a * b) * 0.5).to_bits(),
+-                    (false, false, 0b11001) => a.mul_add(b, d).to_bits(),
+-                    (false, true, 0b11001) => (-a).mul_add(b, d).to_bits(),
++                    (false, false, 0b11001) => fp_madd_f64(cpu, a, b, d),
++                    (false, true, 0b11001) => fp_madd_f64(cpu, -a, b, d),
+                     (false, false, 0b11110) => fp_max_f64(a, b).to_bits(),
+                     (false, true, 0b11110) => fp_min_f64(a, b).to_bits(),
+                     (false, false, 0b11100) => if a == b { u64::MAX } else { 0 },
+                     (true, false, 0b11100) => if a >= b { u64::MAX } else { 0 },
+                     (true, true, 0b11100) => if a > b { u64::MAX } else { 0 },
+                     (true, false, 0b11101) => if a.abs() >= b.abs() { u64::MAX } else { 0 },
+                     (true, true, 0b11101) => if a.abs() > b.abs() { u64::MAX } else { 0 },
+                     _ => {
+                         undefined_insn(cpu, insn);
+                         return;
+                     }
+                 };
++                let bits = if opcode == 0b11010 || opcode == 0b11011 || (u && opcode == 0b11111) {
++                    let bits = fp_result_f64(cpu, bits, &[a.to_bits(), b.to_bits()]);
++                    if u && is_sub_variant && opcode == 0b11010 { bits & 0x7fff_ffff_ffff_ffff } else { bits }
++                } else { bits };
+                 out = set_lane(out, 64, i, bits);
+             }
+         }
+         cpu.v[rd] = out & mask;
+         cpu.pc = cpu.pc.wrapping_add(4);
+         return;
+     }
+
+     let mut out = 0u128;
+     for i in 0..lanes {
+@@ -1874,20 +1979,51 @@ fn exec_advsimd_two_reg_misc(cpu: &mut Cpu, insn: u32) {
              let mut res = if q { cpu.v[rd] & (u64::MAX as u128) } else { 0u128 };
              let base = if q { count } else { 0 };
              for i in 0..count {
@@ -202,16 +494,16 @@ index 31ecb26..da180d7 100644
                  let v = get_lane(cpu.v[rn], src_esize, base + i) << src_esize;
                  res = set_lane(res, dst_esize, i, v);
 diff --git a/crates/arm64-core/src/tests.rs b/crates/arm64-core/src/tests.rs
-index 07831f8..53ae837 100644
+index 07831f8..26aa961 100644
 --- a/crates/arm64-core/src/tests.rs
 +++ b/crates/arm64-core/src/tests.rs
-@@ -960,10 +960,125 @@ fn test_pac_branch_and_return_passthrough() {
- 
+@@ -960,10 +960,167 @@ fn test_pac_branch_and_return_passthrough() {
+
      // entry: retaa -> jumps to x30 (target)
      bus.write_insns(entry, &[0xD65F_0BFF]);
      // target: hvc #0 (PSCI SYSTEM_OFF)
      bus.write_insns(target, &[0xD400_0002]);
- 
+
      let out = cpu.step_batch(&mut bus, 16);
      assert_eq!(out.reason, ExitReason::SystemOff);
      assert_eq!(cpu.pc, target + 4);
@@ -330,4 +622,46 @@ index 07831f8..53ae837 100644
 +            assert_eq!(cpu.fpsr & (1 << 27) != 0, clipped);
 +        }
 +    }
++}
++
++#[test]
++fn test_arm_arithmetic_nan_sign_payload_and_exceptions() {
++    let mut bus = TestBus::new(0x10000);
++    let mut cpu = Cpu::new();
++    let entry = TEST_RAM_BASE + 0x1000;
++    // These exact outputs were also checked against real ARM64 instructions.
++    // x86's default indefinite NaN is negative; ARM arithmetic's is positive.
++    for (instruction, a, b, expected, invalid, default_nan) in [
++        (0x1e213800, 0x7f800000, 0x7f800000, 0x7fc00000, true, false),
++        (0x1e210800, 0, 0x7f800000, 0x7fc00000, true, false),
++        (0x1e218800, 0, 0x7f800000, 0xffc00000, true, false),
++        (0x1e211800, 0, 0, 0x7fc00000, true, false),
++        (0x1e21c000, 0xbf800000, 0, 0x7fc00000, true, false),
++        (0x1e213800, 0xffc12345, 0x3f800000, 0xffc12345, false, false),
++        (0x1e218800, 0xffc12345, 0x3f800000, 0x7fc12345, false, false),
++        (0x1e213800, 0x7fc11111, 0xff812345, 0xffc12345, true, false),
++        (0x1e213800, 0xffc12345, 0x7fc98765, 0xffc12345, false, false),
++        (0x1e213800, 0xffc12345, 0x3f800000, 0x7fc00000, false, true),
++        (0x1e214000, 0xffc12345, 0, 0x7fc12345, false, true),
++    ] {
++        cpu.pc = entry; cpu.fpsr = 0; cpu.fpcr = if default_nan { 1 << 25 } else { 0 };
++        cpu.v[0] = a; cpu.v[1] = b;
++        bus.write_insns(entry, &[instruction]);
++        assert_eq!(cpu.step_batch(&mut bus, 1).reason, ExitReason::StepLimit);
++        assert_eq!(cpu.v[0], expected, "instruction {instruction:x}");
++        assert_eq!(cpu.fpsr & 1 != 0, invalid);
++    }
++    cpu.pc = entry; cpu.fpsr = 0; cpu.fpcr = 0;
++    cpu.v[0] = 0x7ff0000000000000; cpu.v[1] = cpu.v[0];
++    bus.write_insns(entry, &[0x1e613800]); // FSUB D0,D0,D1
++    cpu.step_batch(&mut bus, 1);
++    assert_eq!(cpu.v[0], 0x7ff8000000000000);
++    assert_ne!(cpu.fpsr & 1, 0);
++    // FMADD S0,S1,S2,S3: invalid product overrides a quiet addend.
++    cpu.pc = entry; cpu.fpsr = 0;
++    cpu.v[1] = 0; cpu.v[2] = 0x7f800000; cpu.v[3] = 0x7fc11111;
++    bus.write_insns(entry, &[0x1f020c20]);
++    cpu.step_batch(&mut bus, 1);
++    assert_eq!(cpu.v[0], 0x7fc00000);
++    assert_ne!(cpu.fpsr & 1, 0);
 +}

@@ -3,6 +3,26 @@
 //! export operates on the same RAM, avoiding copies and per-pixel CPU dispatch.
 
 use super::machine;
+use kido_arm64_core::{Cpu, exec_fp::{fp_result_f32, fp_madd_f32}};
+
+// WASM leaves NaN signs/payloads host-dependent. Reuse the interpreter's ARM
+// rules at each arithmetic operation, before any later explicit sign change.
+#[inline(always)]
+fn result(cpu: &mut Cpu, value: f32, a: f32, b: f32) -> f32 {
+    if value.is_nan() { f32::from_bits(fp_result_f32(cpu, value.to_bits(), &[a.to_bits(), b.to_bits()])) } else { value }
+}
+#[inline(always)]
+fn add(cpu: &mut Cpu, a: f32, b: f32) -> f32 { result(cpu, a + b, a, b) }
+#[inline(always)]
+fn mul(cpu: &mut Cpu, a: f32, b: f32) -> f32 { result(cpu, a * b, a, b) }
+#[inline(always)]
+fn div(cpu: &mut Cpu, a: f32, b: f32) -> f32 { result(cpu, a / b, a, b) }
+#[inline(always)]
+fn fma(cpu: &mut Cpu, a: f32, b: f32, c: f32) -> f32 {
+    let value = a.mul_add(b, c);
+    if value.is_nan() { f32::from_bits(fp_madd_f32(cpu, a, b, c)) } else { value }
+}
+
 
 #[inline(always)]
 unsafe fn coordinate<const FORMAT: usize, const MORPH: bool>(p: *const u8) -> i32 {
@@ -106,7 +126,8 @@ pub extern "C" fn gforce_matrix_binary(
     scaled: u32, left_scale: f32, left_bias: f32, right_scale: f32, right_bias: f32,
 ) -> u32 {
     let mut state = machine().lock().unwrap();
-    let bytes = &mut state.memory.bytes;
+    let super::Machine { cpu, memory, .. } = &mut *state;
+    let bytes = &mut memory.bytes;
     if width <= 0 || height <= 0 { return 1; }
     if width > 16384 || height > 16384 || scaled > 3 || operation > 2 { return 0; }
     let valid = |base: u32, x: i32, y: i32| {
@@ -118,7 +139,7 @@ pub extern "C" fn gforce_matrix_binary(
     };
     if !valid(output, 4, output_stride) || !valid(left, left_x, left_y) || !valid(right, right_x, right_y) { return 0; }
     let ram = bytes.as_mut_ptr();
-    let combined_bias = left_bias + right_bias;
+    let combined_bias = if operation == 0 && scaled == 3 { add(cpu, right_bias, left_bias) } else { 0.0 };
     // No callbacks or allocations occur while borrowing RAM. Keep row order
     // and unaligned accesses exactly as the native loop for in-place matrices.
     macro_rules! run { ($operation:expr) => {
@@ -138,20 +159,101 @@ pub extern "C" fn gforce_matrix_binary(
     // deliberately combines biases inside its second FMA. Dispatch outside
     // the pixel loop so every iteration retains only its actual arithmetic.
     if operation == 0 { match scaled {
-        0 => run!(|a: f32, b: f32| b + a),
-        1 => run!(|a: f32, b: f32| a.mul_add(left_scale, left_bias) + b),
-        2 => run!(|a: f32, b: f32| b.mul_add(right_scale, a + right_bias)),
-        3 => run!(|a: f32, b: f32| b.mul_add(right_scale, a.mul_add(left_scale, combined_bias))),
+        0 => run!(|a: f32, b: f32| add(cpu, b, a)),
+        1 => run!(|a: f32, b: f32| { let a = fma(cpu, a, left_scale, left_bias); add(cpu, a, b) }),
+        2 => run!(|a: f32, b: f32| { let c = add(cpu, a, right_bias); fma(cpu, b, right_scale, c) }),
+        3 => run!(|a: f32, b: f32| { let c = fma(cpu, a, left_scale, combined_bias); fma(cpu, b, right_scale, c) }),
         _ => unreachable!(),
-    } } else {
-        macro_rules! binary { ($operator:tt) => { match scaled {
-            0 => run!(|a: f32, b: f32| a $operator b),
-            1 => run!(|a: f32, b: f32| a.mul_add(left_scale, left_bias) $operator b),
-            2 => run!(|a: f32, b: f32| a $operator b.mul_add(right_scale, right_bias)),
-            3 => run!(|a: f32, b: f32| a.mul_add(left_scale, left_bias) $operator b.mul_add(right_scale, right_bias)),
-            _ => unreachable!(),
-        } }; }
-        if operation == 1 { binary!(*); } else { binary!(/); }
+    } } else if operation == 1 { match scaled {
+        0 => run!(|a: f32, b: f32| mul(cpu, b, a)),
+        1 => run!(|a: f32, b: f32| { let a = fma(cpu, a, left_scale, left_bias); mul(cpu, a, b) }),
+        2 => run!(|a: f32, b: f32| { let b = fma(cpu, b, right_scale, right_bias); mul(cpu, b, a) }),
+        3 => run!(|a: f32, b: f32| { let a = fma(cpu, a, left_scale, left_bias); let b = fma(cpu, b, right_scale, right_bias); mul(cpu, b, a) }),
+        _ => unreachable!(),
+    } } else { match scaled {
+        0 => run!(|a: f32, b: f32| div(cpu, a, b)),
+        1 => run!(|a: f32, b: f32| { let a = fma(cpu, a, left_scale, left_bias); div(cpu, a, b) }),
+        2 => run!(|a: f32, b: f32| { let b = fma(cpu, b, right_scale, right_bias); div(cpu, a, b) }),
+        3 => run!(|a: f32, b: f32| { let a = fma(cpu, a, left_scale, left_bias); let b = fma(cpu, b, right_scale, right_bias); div(cpu, a, b) }),
+        _ => unreachable!(),
+    } }
+    1
+}
+
+/// Pack one original FlowField row after expression evaluation. Trigonometric
+/// results are supplied from the unchanged Darwin sincosf implementation.
+#[no_mangle]
+pub extern "C" fn gforce_field_row(
+    output: u32, width: u32, row: u32, format: u32,
+    x: u32, x_step: i32, y: u32, y_step: i32, z: u32, z_step: i32,
+    trig: u32, polar: u32, blend: u32, previous: u32, previous_format: u32,
+    extent: f32, scale: f32, row_position: f32, y_extent: f32, x_extent: f32,
+) -> u32 {
+    let mut state = machine().lock().unwrap();
+    let super::Machine { cpu, memory, .. } = &mut *state;
+    let bytes = &mut memory.bytes;
+    if width > 16384 || !matches!(format, 4 | 6) || (blend != 0 && !matches!(previous_format, 4 | 6)) { return 0; }
+    let columns = width & !3;
+    if columns == 0 { return 1; }
+    let valid = |base: u32, step: i32, size: u32| {
+        let delta = i64::from(columns.saturating_sub(1)) * i64::from(step);
+        i64::from(base) + delta.min(0) >= 0 && i64::from(base) + delta.max(0) + i64::from(size) <= bytes.len() as i64
+    };
+    if !valid(output, format as i32, format + 2) || !valid(x, x_step, 4) || !valid(y, y_step, 4)
+        || (blend != 0 && (!valid(z, z_step, 4) || !valid(previous, previous_format as i32, previous_format + 1)))
+        || (polar != 0 && !valid(trig, 8, 8)) { return 0; }
+    let ram = bytes.as_mut_ptr();
+    let upper = if format == 4 { 0x7fe00 } else { 0x7ffe00 };
+    let lower = -upper;
+    let reciprocal_x = div(cpu, 1.0, x_extent);
+    let x_factor = mul(cpu, 256.0, reciprocal_x);
+    let y_factor = div(cpu, 1.0, y_extent);
+    unsafe {
+        for column in 0..columns {
+            let read = |base: u32, step: i32| ram.offset((i64::from(base) + i64::from(column) * i64::from(step)) as isize).cast::<f32>().read_unaligned();
+            let weight = if blend != 0 { mul(cpu, read(z, z_step), 128.0) as i32 } else { 128 };
+            let (mut px, mut py) = (0i32, 0i32);
+            if weight > 0 {
+                let (mut a, mut b) = (read(x, x_step), read(y, y_step));
+                if polar != 0 {
+                    let t = ram.add((trig + column * 8) as usize).cast::<f32>();
+                    b = mul(cpu, t.read_unaligned(), a);
+                    a = mul(cpu, t.add(1).read_unaligned(), a);
+                }
+                // Preserve instruction ordering: X combines its half-pixel
+                // center in FNMSUB, while Y rounds two separate products.
+                let half_extent = mul(cpu, extent, 0.5);
+                let center = mul(cpu, half_extent, ((column * 2 + 1) as i32 - width as i32) as f32);
+                let dx = fma(cpu, a, scale, -center);
+                let dx = mul(cpu, dx, x_factor) as i32;
+                let dy = fma(cpu, -b, scale, row_position);
+                let dy = mul(cpu, dy, 256.0);
+                let dy = mul(cpu, dy, y_factor) as i32;
+                px = ((column as i32).wrapping_mul(256)).wrapping_add(dx).clamp(lower, upper);
+                py = ((row as i32).wrapping_mul(256)).wrapping_add(dy).clamp(lower, upper);
+            }
+            if weight < 128 {
+                let p = ram.add((previous + column * previous_format) as usize);
+                let (old_x, old_y) = if previous_format == 4 {
+                    ((p.cast::<i16>().read_unaligned() as i32) << 4, (p.add(2).cast::<i16>().read_unaligned() as i32) << 4)
+                } else { (p.cast::<i32>().read_unaligned() >> 8, p.add(3).cast::<i32>().read_unaligned() >> 8) };
+                if weight <= 0 { px = old_x; py = old_y; }
+                else {
+                    px = px.wrapping_mul(weight).wrapping_add(old_x.wrapping_mul(128 - weight)) >> 7;
+                    py = py.wrapping_mul(weight).wrapping_add(old_y.wrapping_mul(128 - weight)) >> 7;
+                }
+            }
+            let p = ram.add((output + column * format) as usize);
+            if format == 6 {
+                // Original stores overlap by one byte, with the first store
+                // beginning one byte into the packed row. Retain padding too.
+                p.add(1).cast::<i32>().write_unaligned(px);
+                p.add(4).cast::<i32>().write_unaligned(py);
+            } else {
+                p.cast::<i16>().write_unaligned((px >> 4) as i16);
+                p.add(2).cast::<i16>().write_unaligned((py >> 4) as i16);
+            }
+        }
     }
     1
 }

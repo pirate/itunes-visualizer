@@ -7,9 +7,11 @@ import { MusicRuntime } from '../wasm/music/runtime.js';
 import { ObjCRuntime } from '../wasm/music/objc.js';
 import { loadMath } from '../wasm/music/native_math.js';
 import { installGForceHost, bindFunction } from '../wasm/gforce/runtime.js';
+import { installFieldOperations } from '../wasm/gforce/field.js';
 import { installMatrixOperations } from '../wasm/gforce/matrix.js';
 import { installRemap } from '../wasm/gforce/remap.js';
 import { installPalette } from '../wasm/gforce/palette.js';
+import { installGraphicsQualityDefault } from '../wasm/gforce/quality.js';
 import { GForceFileSystem } from '../wasm/gforce/filesystem.js';
 import { installThreads } from '../wasm/gforce/threads.js';
 import { createGForceAudio } from '../wasm/gforce/audio.js';
@@ -26,6 +28,7 @@ new GForceFileSystem(runtime, JSON.parse(await text('resources.json')), objc);
 installGForceHost(runtime, objc, {hostUUID: Uint8Array.from([0x91, 0xef, 0x7e, 0xc3, 0xa0, 0x5a, 0x40, 0x54, 0x9d, 0x1f, 0xa5, 0x77, 0xd1, 0x22, 0x35, 0x6b])});
 const math = await loadMath(runtime, new URL('../music/math/', root), wasm, read);
 const threads = installThreads(runtime, {objc});
+installGraphicsQualityDefault(runtime);
 const rt = runtime, pointer = address => rt.view.getBigUint64(rt.offset(address, 8), true);
 const u32 = (address, value) => rt.view.setUint32(rt.offset(address, 4), value, true);
 const u64 = (address, value) => rt.view.setBigUint64(rt.offset(address, 8), value, true);
@@ -59,6 +62,7 @@ try {
   // that original engine state handler so this CPU-only test also exercises
   // its unchanged Python path/environment setup and bundled module imports.
   const engine = pointer(pointer(0x1002bf6e0n) + BigInt(handle & 15) * 0x78n + 0x18n);
+  assert.equal(await rt.callAsync(0x10016f388n, [engine]), 2n, 'Fresh native preferences select Moderate');
   assert.equal(await rt.callAsync(0x1001e805cn, [engine, 2], 1000000000), 6n);
   assert.equal(await rt.callAsync(0x1000bd04cn), 1n, 'Original Py_IsInitialized');
   const modules = await rt.callAsync(0x1000e17e0n); // PyImport_GetModuleDict
@@ -149,6 +153,46 @@ try {
     }
   assert.equal(matrixBytes, matrixExpected.length);
   console.log(`PASS 432 unary and 1176 binary native matrix operations, ${matrixBytes} byte-exact metadata/output bytes`);
+
+  // field.S sets the original loop ABI and lets its own epilogue return.
+  // Compare every packed byte (including padding) and the original row counter
+  // against the macOS dylib, across polar/Cartesian and prior-field blending.
+  const fieldExpected = await read(new URL('field.bin', fixtureRoot));
+  const fieldWrapperBytes = await read(new URL('field-wrapper.bin', fixtureRoot));
+  const fieldWrapper = rt.allocate(fieldWrapperBytes.length); rt.bytes.set(fieldWrapperBytes, rt.offset(fieldWrapper));
+  const fieldOperations = installFieldOperations(rt, math);
+  let fieldBytes = 0;
+  for (const width of [4, 7, 31, 128]) for (const format of [4, 6]) for (const polar of [0, 1])
+    for (const blend of [0, 1, 2]) for (const steps of [[1,1,1], [0,1,0], [1,0,1], [2,3,2]]) {
+      const allocated = [], memory = size => { const p = rt.allocate(size); allocated.push(p); rt.bytes.fill(0, rt.offset(p), rt.offset(p) + size); return p; };
+      const field = memory(0xc0), prior = memory(0xc0), row = 3, height = 7, stride = (width & ~3) * format;
+      const priorFormat = blend === 2 ? 6 : 4, priorStride = (width & ~3) * priorFormat;
+      const output = memory(stride * height + 8), old = memory(priorStride * height + 8);
+      rt.bytes.fill(0xa5, rt.offset(output), rt.offset(output) + stride * height + 8);
+      for (let i = 0; i < priorStride * height + 8; i++) rt.bytes[rt.offset(old) + i] = (i * 73 + 29) & 255;
+      const a = memory(384 * 4), b = memory(384 * 4), z = memory(384 * 4), step = memory(12), geometry = memory(12);
+      for (let i = 0; i < 384; i++) {
+        rt.view.setFloat32(rt.offset(a) + i * 4, (i % 41 - 20) / 7, true);
+        rt.view.setFloat32(rt.offset(b) + i * 4, (i % 31 - 15) / 3, true);
+        rt.view.setFloat32(rt.offset(z) + i * 4, (i % 9 - 2) / 5, true);
+      }
+      for (let i = 0; i < 3; i++) { u32(step + BigInt(i * 4), steps[i]); rt.view.setFloat32(rt.offset(geometry) + i * 4, [.317, .017, .013][i], true); }
+      for (const [offset, value] of [[0x28,format],[0x78,row],[0x94,width],[0x98,height],[0x9c,stride]]) u32(field + BigInt(offset), value);
+      rt.bytes[rt.offset(field) + 0x7c] = polar;
+      rt.view.setFloat32(rt.offset(field) + 0x8c, .013, true); rt.view.setFloat32(rt.offset(field) + 0xb8, 1.37, true);
+      u64(field + 0xa0n, output); u64(field + 0xa8n, blend ? z : 0n); u64(field + 0xb0n, prior);
+      u32(prior + 0x28n, priorFormat); u32(prior + 0x9cn, priorStride); u64(prior + 0xa0n, old);
+      const result = await rt.callAsync(fieldWrapper, [0x10014db28n, field, a, b, z, step, geometry]);
+      const actual = new Uint8Array(8 + stride * height + 8), view = new DataView(actual.buffer);
+      view.setUint32(0, Number(result), true); view.setUint32(4, rt.view.getUint32(rt.offset(field + 0x78n), true), true);
+      actual.set(rt.bytes.subarray(rt.offset(output), rt.offset(output) + stride * height + 8), 8);
+      assert.deepEqual(actual, new Uint8Array(fieldExpected.subarray(fieldBytes, fieldBytes + actual.length)), `Native FlowField row width=${width}, format=${format}, polar=${polar}, blend=${blend}, steps=${steps}`);
+      fieldBytes += actual.length;
+      for (const pointer of allocated) rt.free(pointer);
+    }
+  fieldOperations.dispose(); rt.free(fieldWrapper);
+  assert.equal(fieldBytes, fieldExpected.length);
+  console.log(`PASS 192 native FlowField row conversions, ${fieldBytes} byte-exact packed coordinates and progress`);
 
   // remap.m calls the actual dylib function. Check its complete destination,
   // including untouched rows/padding, through the installed guest entry hook.
@@ -270,7 +314,24 @@ try {
   }
   assert.equal(compared * 4, expected.length);
   console.log(`PASS ${compared} byte-exact native audio values across 12 real-PCM blocks and six analysis configurations`);
+  // Set and save a real user preference through the original Settings APIs.
+  // Recreating the engine must load Best instead of applying our new default.
+  const qualityString = rt.allocate(32), qualityValue = rt.allocate(5), qualityKey = rt.allocate(17);
+  rt.bytes.fill(0, rt.offset(qualityString), rt.offset(qualityString) + 32);
+  u64(qualityString, 0x100257a60n);
+  rt.bytes.set(new TextEncoder().encode('Best\0'), rt.offset(qualityValue));
+  rt.bytes.set(new TextEncoder().encode('Graphics.Quality\0'), rt.offset(qualityKey));
+  await rt.callAsync(0x1001a5a90n, [qualityString, qualityValue, -1, 0]);
+  await rt.callAsync(0x100178324n, [engine, qualityKey, 1, qualityString]);
+  assert.equal(await rt.callAsync(0x10016f388n, [engine]), 3n, 'Original Settings updates quality');
+  await rt.callAsync(0x10017a9a0n, [engine]);
   await rt.callAsync(pointer(api + 0x68n), [handle], 1000000000);
+  assert.equal(await rt.callAsync(pointer(api + 0x60n), [out, 0, callback, 0, options], 1000000000), 0n);
+  const restoredHandle = rt.view.getUint32(rt.offset(out), true);
+  const restoredEngine = pointer(pointer(0x1002bf6e0n) + BigInt(restoredHandle & 15) * 0x78n + 0x18n);
+  assert.equal(await rt.callAsync(0x10016f388n, [restoredEngine]), 3n, 'Saved user quality overrides browser default');
+  await rt.callAsync(pointer(api + 0x68n), [restoredHandle], 1000000000);
+  console.log('PASS original Moderate default and saved Best preference reload');
   await rt.callAsync(BigInt(manifest.entrypoints.ReleaseSSVisualAPI), [api]);
   assert.deepEqual(rt.logs, [], 'Original code must not emit assertions');
   console.log('PASS original Destroy and ReleaseSSVisualAPI');
