@@ -38,7 +38,11 @@ export async function createVisualizer(canvas, {baseURL = new URL('./', import.m
     text('resources.json.gz').then(JSON.parse), text('manifest.json').then(JSON.parse),
     text('Standalone.options.txt.gz'), read('Standalone.parameters.bin.gz'),
     (async () => {
-      const font = new FontFace('.AppleSystemUIFont', await read('SFNS.woff2'), {weight: '1 1000'});
+      // ReplayWeb.page rewrites FontFace sources as CSS. A URL source keeps
+      // the original font loadable in both direct and archived playback.
+      const url = new URL('SFNS.woff2', base);
+      if (revision) url.searchParams.set('v', revision);
+      const font = new FontFace('.AppleSystemUIFont', `url("${url}")`, {weight: '1 1000'});
       return font.load();
     })(),
   ]);

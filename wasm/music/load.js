@@ -59,7 +59,11 @@ export async function createVisualizer(canvas, { baseURL = new URL('./', import.
       loadAccelerate(runtime, new URL('accelerate/', base), wasm, compressed),
       loadMath(runtime, new URL('math/', base), wasm, compressed),
       Promise.all([['Menlo-Regular', 'Menlo-Regular'], ['.SFNS-Bold', 'SFNS-Bold'], ['Helvetica', 'Helvetica']].map(async ([family, file]) => {
-        const face = new FontFace(family, await read(new URL(`fonts/${file}.woff2`, base)));
+        // ReplayWeb.page rewrites FontFace sources as CSS. A URL source keeps
+        // the original font loadable in both direct and archived playback.
+        const url = new URL(`fonts/${file}.woff2`, base);
+        if (revision) url.searchParams.set('v', revision);
+        const face = new FontFace(family, `url("${url}")`);
         await face.load();
         fontSet.add(face);
       })),
